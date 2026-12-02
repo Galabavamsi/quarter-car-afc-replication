@@ -4,7 +4,7 @@
 
 **Status (October 2026):** an Advanced Control Theory course project, simulation only. The **v2 study** is the current one. On a literature hydraulic quarter car calibrated to one paper experiment, it reproduces the paper's Case-10 AFC result within 7%. It then tests the paper's claims with control-theoretic analysis, fair comparators, robustness and transient studies, and an anti-windup extension. All figures and numbers come from a MATLAB R2026a run that takes about four minutes. The v1 baseline is kept unchanged [below](#v1-baseline).
 
-**Live site: [quarter-car-afc.vercel.app](https://quarter-car-afc.vercel.app)**. It has the videos, key figures, the [interactive lab](https://quarter-car-afc.vercel.app/lab), the [report](https://quarter-car-afc.vercel.app/report) and the [slides](https://quarter-car-afc.vercel.app/slides).
+**Live site: [quarter-car-afc.vercel.app](https://quarter-car-afc.vercel.app)**. It has the videos, key figures, the [interactive lab](https://quarter-car-afc.vercel.app/lab), the [two-column paper](https://quarter-car-afc.vercel.app/paper), the [report](https://quarter-car-afc.vercel.app/report) and the [slides](https://quarter-car-afc.vercel.app/slides).
 
 ![Case 10 on the calibrated plant: AFC stays inside the prescribed envelope while BSC and PID saturate](results/phase1/fig_case10_displacement.png)
 
@@ -14,6 +14,7 @@
 
 | File | What it is |
 | --- | --- |
+| [**Paper v3 (two-column)**](deliverables/QuarterCar_AFC_Paper_v3.pdf) | 13-page IEEE-style paper: stabilised AFC (AFC-SD), saturation-aware AFC-AW with proof, tuned comparators, comfort, 200-plant Monte Carlo; sources in [`paper_v3/`](paper_v3/) |
 | [Report v2](deliverables/QuarterCar_AFC_Report_v2.pdf) | 10-page study: method, calibration, hold-out, theory audit, comparators, extensions, verdicts on each claim |
 | [Slides v2](deliverables/QuarterCar_AFC_Presentation_v2.pdf) | 19-slide talk, with [speaker notes](Presentation_Notes_v2.md) |
 | [`README_v2.md`](README_v2.md) | v2 run guide, findings and file layout |
