@@ -1,0 +1,34 @@
+== AFC-SD: k3 scaled by 0.25 (all else unchanged) ==
+rho(AFC)=1.2051  rho(AFC-SD)=0.9358; min rho over k3 scale = 0.8953 at x0.147
+flat road, last 5 s: max|zs| AFC 0.127 mm, AFC-SD 0.00000 mm; u_rms AFC 2.53 V, AFC-SD 0.000 V; acc rms AFC 0.844, AFC-SD 0.0000
+Case 10  AFC        IAE 0.1294 peak 33.0 mm accRMS 0.168 accMAX 1.36 uRMS 0.50 sat 0.0% tyre 0.17 viol 0.0 mm
+Case 10  AFC-SD     IAE 0.1483 peak 33.7 mm accRMS 0.183 accMAX 2.25 uRMS 0.48 sat 0.0% tyre 0.23 viol 0.0 mm
+Case 10  AFC-AW     IAE 0.1294 peak 33.0 mm accRMS 0.168 accMAX 1.36 uRMS 0.50 sat 0.0% tyre 0.17 viol 0.0 mm
+Case 10  AFC-AW-P   IAE 0.1294 peak 33.0 mm accRMS 0.168 accMAX 1.36 uRMS 0.50 sat 0.0% tyre 0.17 viol 0.0 mm
+Case 10  AFC-SD-AW-P IAE 0.1483 peak 33.7 mm accRMS 0.183 accMAX 2.25 uRMS 0.48 sat 0.0% tyre 0.23 viol 0.0 mm
+Bump     AFC        IAE 0.1358 peak 45.4 mm accRMS 8.795 accMAX 17.95 uRMS 3.87 sat 59.4% tyre 1.77 viol 27.4 mm
+Bump     AFC-SD     IAE 0.1488 peak 49.0 mm accRMS 9.152 accMAX 17.14 uRMS 3.46 sat 45.4% tyre 1.96 viol 31.0 mm
+Bump     AFC-AW     IAE 0.0103 peak 18.8 mm accRMS 1.012 accMAX 5.83 uRMS 1.75 sat 0.2% tyre 0.73 viol 0.8 mm
+Bump     AFC-AW-P   IAE 0.0104 peak 19.6 mm accRMS 0.927 accMAX 4.71 uRMS 1.66 sat 0.0% tyre 0.48 viol 1.5 mm
+Bump     AFC-SD-AW-P IAE 0.0125 peak 31.7 mm accRMS 0.880 accMAX 6.16 uRMS 0.27 sat 0.0% tyre 0.62 viol 13.7 mm
+ISO C    AFC        IAE 0.6879 peak 133.2 mm accRMS 18.493 accMAX 52.67 uRMS 4.75 sat 88.9% tyre 4.99 viol 115.2 mm
+ISO C    AFC-SD     IAE 0.6216 peak 106.5 mm accRMS 12.858 accMAX 28.97 uRMS 4.34 sat 71.6% tyre 3.07 viol 88.5 mm
+ISO C    AFC-AW     IAE 0.2652 peak 80.3 mm accRMS 4.293 accMAX 44.14 uRMS 1.03 sat 2.3% tyre 3.11 viol 62.3 mm
+ISO C    AFC-AW-P   IAE 0.1909 peak 86.3 mm accRMS 3.327 accMAX 45.49 uRMS 1.14 sat 3.0% tyre 3.14 viol 68.3 mm
+ISO C    AFC-SD-AW-P IAE 0.1962 peak 73.5 mm accRMS 3.898 accMAX 33.30 uRMS 0.70 sat 0.4% tyre 3.02 viol 55.5 mm
+-- all-gain scaling on Case 10 --
+gains x0.25: AFC IAE 0.294 sat 0% | AFC-SD IAE 0.438 sat 0%
+gains x0.50: AFC IAE 0.561 sat 81% | AFC-SD IAE 0.565 sat 61%
+gains x1.00: AFC IAE 0.129 sat 0% | AFC-SD IAE 0.148 sat 0%
+gains x2.00: AFC IAE 0.641 sat 95% | AFC-SD IAE 0.604 sat 83%
+gains x4.00: AFC IAE 0.675 sat 99% | AFC-SD IAE 0.672 sat 95%
+-- rho of SD loop under valve gain / lag changes --
+Kv x0.5 tau x0.5: rho AFC 1.251  AFC-SD 0.922
+Kv x0.5 tau x1.0: rho AFC 1.013  AFC-SD 0.900
+Kv x0.5 tau x2.0: rho AFC 0.969  AFC-SD 0.971
+Kv x1.0 tau x0.5: rho AFC 1.667  AFC-SD 0.985
+Kv x1.0 tau x1.0: rho AFC 1.205  AFC-SD 0.936
+Kv x1.0 tau x2.0: rho AFC 1.030  AFC-SD 0.954
+Kv x2.0 tau x0.5: rho AFC 2.284  AFC-SD 1.251
+Kv x2.0 tau x1.0: rho AFC 1.524  AFC-SD 1.013
+Kv x2.0 tau x2.0: rho AFC 1.157  AFC-SD 0.969

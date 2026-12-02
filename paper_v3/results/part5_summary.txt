@@ -1,0 +1,9 @@
+== comfort/bound trade-off: sampled-nonlinear gains ==
+Passive                      |zs/zr|(0.5Hz) 1.222  mean|as/zr|(4-8Hz) 245.7  Case10 IAE 0.666 accRMS 0.393 uRMS 0.00 viol 35.2 mm
+AFC                          |zs/zr|(0.5Hz) 0.221  mean|as/zr|(4-8Hz) 465.7  Case10 IAE 0.129 accRMS 0.168 uRMS 0.50 viol 0.0 mm
+AFC-SD                       |zs/zr|(0.5Hz) 0.266  mean|as/zr|(4-8Hz) 1043.8  Case10 IAE 0.148 accRMS 0.183 uRMS 0.48 viol 0.0 mm
+AFC-SD, \mu_{1\infty}=0.025  |zs/zr|(0.5Hz) 0.343  mean|as/zr|(4-8Hz) 1013.0  Case10 IAE 0.188 accRMS 0.195 uRMS 0.44 viol 0.0 mm
+AFC-SD, \mu_{1\infty}=0.035  |zs/zr|(0.5Hz) 0.435  mean|as/zr|(4-8Hz) 993.1  Case10 IAE 0.237 accRMS 0.210 uRMS 0.39 viol 0.0 mm
+AFC-SD, \mu_{1\infty}=0.05   |zs/zr|(0.5Hz) 0.542  mean|as/zr|(4-8Hz) 979.3  Case10 IAE 0.294 accRMS 0.231 uRMS 0.33 viol 0.0 mm
+LQR (tuned)                  |zs/zr|(0.5Hz) 0.223  mean|as/zr|(4-8Hz) 424.1  Case10 IAE 0.121 accRMS 0.132 uRMS 0.49 viol 0.0 mm
+Skyhook (tuned)              |zs/zr|(0.5Hz) 0.215  mean|as/zr|(4-8Hz) 585.7  Case10 IAE 0.115 accRMS 0.117 uRMS 0.50 viol 0.0 mm

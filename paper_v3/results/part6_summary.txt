@@ -1,0 +1,6 @@
+== identifiability of (Kv, tau) from the printed Case-10 indices ==
+best J=0.0458 at Kv=5.24e-04, tau=0.0649
+cells with J <= 0.050: 1 of 169; Kv range 5.2e-04-5.2e-04, tau range 0.065-0.065
+cells with J <= 0.075: 7 of 169; Kv range 5.2e-04-6.4e-04, tau range 0.026-0.120
+cells with J <= 0.100: 14 of 169; Kv range 4.3e-04-6.4e-04, tau range 0.026-0.120
+among cells with J<=0.075: rho range 1.002-1.361

@@ -19,6 +19,19 @@ switch C.type
         end
         u = C.kp * e + C.ki * C.I - C.kd * x(2);
     case 'afc_aw'
+        if isfield(C, 'proj')
+            % sampled-data projection (extension AFC-AW-P): widen the envelope
+            % at this sample until every relaxed |zeta_i| <= C.proj < 1, so the
+            % log barrier is finite at every sample instant.
+            for it = 1:40
+                [~, info] = qc_afc(C, t, x);
+                zm = max(abs(info.zeta));
+                if zm <= C.proj
+                    break;
+                end
+                C.rho = (1 + C.rho) * zm / C.proj * 1.0001 - 1;
+            end
+        end
         [u, info] = qc_afc(C, t, x);
         excess = max(abs(u) - P.sim.Vmax, 0) / P.sim.Vmax;
         C.rho = max(0, C.rho + P.sim.Ts * (-C.ell * C.rho + C.gam * excess));
