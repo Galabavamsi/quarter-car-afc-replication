@@ -1,0 +1,4 @@
+# raw renders and scene file are rebuilt by rig_scene.py; the paper uses figs/rig_*.jpg
+*.png
+*.blend
+*.blend1

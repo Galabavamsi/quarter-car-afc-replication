@@ -142,7 +142,7 @@ text(ax, 3.02, 53, 'road', 'FontSize', 8, 'FontWeight', 'bold');
 text(ax, 3.55, 56, 'passive', 'Color', C.pas, 'FontSize', 8, 'FontWeight', 'bold');
 text(ax, 4.3, 54, 'AFC (paper)', 'Color', C.afc, 'FontSize', 8, 'FontWeight', 'bold');
 text(ax, 2.82, 29, 'AFC-AW', 'Color', C.aw, 'FontSize', 8, 'FontWeight', 'bold');
-text(ax, 5.45, 22, '\mu_1', 'Color', C.bnd, 'FontSize', 8, 'HorizontalAlignment', 'right');
+text(ax, 2.83, -12, '\mu_1', 'Color', C.bnd, 'FontSize', 8, 'HorizontalAlignment', 'left');
 title(ax, '(a) body displacement', 'FontWeight', 'normal');
 tidy(ax);
 ax = nexttile(tl); hold(ax, 'on');

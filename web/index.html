@@ -117,7 +117,7 @@ footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--rule);
 
 <figure class="hero">
   <video src="../cad/rig_bump_compare.mp4" poster="../media/rig_bump_compare.jpg" controls muted loop playsinline preload="metadata" aria-label="Two simulated test rigs driving over a 50 millimetre bump"></video>
-  <figcaption><strong>50&nbsp;mm bump at 20&nbsp;km/h.</strong> Left: the paper's AFC hits its envelope, switches the valve rail to rail and the tyre load reaches 1.77× static, so the wheel leaves the road. Right: our envelope relaxation keeps the command off the rails (tyre load 0.73×). FreeCAD rig rendered in Blender from simulated trajectories; motion ×4, played 2× slower.</figcaption>
+  <figcaption><strong>50&nbsp;mm bump at 20&nbsp;km/h.</strong> Left: the paper's AFC hits its envelope, switches the valve rail to rail and the tyre load reaches 1.77× static, so the wheel leaves the road. Right: our envelope relaxation keeps the command off the rails (tyre load 0.73×). Procedural rig path-traced in Blender Cycles from the simulated trajectories (the tyre deforms on the plate); motion ×2.5, played 2× slower.</figcaption>
 </figure>
 
 <div class="readout" role="list" aria-label="Key numbers">
@@ -131,7 +131,7 @@ footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--rule);
 
 <section id="videos">
   <h2>Videos</h2>
-  <p class="sub">All motion is simulated: the calibrated hydraulic quarter car driven over the same 50&nbsp;mm bump, with vertical motion exaggerated four times so centimetre-level movement is visible.</p>
+  <p class="sub">All motion is simulated: the calibrated hydraulic quarter car driven over the same 50&nbsp;mm bump, with vertical motion exaggerated (×4 in the schematic, ×2.5 on the rig) so centimetre-level movement is visible. The live readout on the rig videos shows the true, unexaggerated displacements.</p>
   <div class="grid2">
     <figure class="card">
       <video src="../animation/quarter_car_bump.mp4" poster="../media/quarter_car_bump.jpg" controls muted loop playsinline preload="none" aria-label="Schematic quarter cars: passive, AFC and AFC with envelope relaxation"></video>

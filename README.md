@@ -32,7 +32,7 @@ Both videos show the calibrated hydraulic quarter car on a 50 mm bump at 20 km/h
 | [![Two simulated test rigs on a 50 mm bump](media/rig_bump_compare.gif)](cad/rig_bump_compare.mp4) | [![Three schematic quarter cars on a 50 mm bump](media/quarter_car_bump.gif)](animation/quarter_car_bump.mp4) |
 | The paper's AFC switches the valve rail to rail and the tyre load reaches 1.77× static. The relaxed envelope never saturates (0.73×). | Red bars show the prescribed bound ±μ₁(t); the readout gives each controller's valve command. |
 
-Single-rig renders: [`cad/rig_bump_afc.mp4`](cad/rig_bump_afc.mp4) and [`cad/rig_bump_afc_aw.mp4`](cad/rig_bump_afc_aw.mp4). The FreeCAD rig is rendered by [`cad/render_rig.py`](cad/render_rig.py) and the schematic by [`animation/build_quarter_car_scene.py`](animation/build_quarter_car_scene.py). Both are driven by `animation/anim_bump.csv`, which `export_animation_data()` writes.
+Single-rig renders: [`cad/rig_bump_afc.mp4`](cad/rig_bump_afc.mp4) and [`cad/rig_bump_afc_aw.mp4`](cad/rig_bump_afc_aw.mp4). The rig is a procedural Blender scene ([`paper_v3/render3d/rig_scene.py`](paper_v3/render3d/rig_scene.py)), animated by [`rig_anim.py`](paper_v3/render3d/rig_anim.py), path-traced with Cycles on the GPU and encoded by [`make_videos.m`](paper_v3/render3d/make_videos.m); the older FreeCAD rig is still in [`cad/render_rig.py`](cad/render_rig.py). The schematic by [`animation/build_quarter_car_scene.py`](animation/build_quarter_car_scene.py). Both are driven by `animation/anim_bump.csv`, which `export_animation_data()` writes.
 
 ## Main findings (v2)
 
