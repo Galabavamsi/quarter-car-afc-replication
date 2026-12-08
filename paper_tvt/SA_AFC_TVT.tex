@@ -259,15 +259,15 @@ is below one. A continuous-time stability proof does not imply $\rho<1$: the ZOH
 The continuous linearised AFC loop on the benchmark plant is stable, with slowest poles $-1.71\pm15.7j$. Its \SI{50}{Hz} implementation is not: $\rho(K_0)=1.21$ (Fig.~\ref{fig:stab}). The unstable pair belongs to a hydraulic mode near \SI{88}{Hz} with damping ratio about 0.025, created by the oil compliance in \eqref{eq:pl} together with the masses. The pressure feedback of gain $k_3/\mu_{3\infty}$ acts on this mode with a delay of the order of $T/2=\SI{10}{ms}$, almost a full period of the mode, and pumps energy into it. A longer lag $\tau$ reduces the loop bandwidth but never enough: $\rho=2.94$ for $\tau=\SI{3}{ms}$ and $\rho=1.004$ for $\tau=\SI{100}{ms}$. In the nonlinear loop the instability saturates into a bounded oscillation of \SI{0.13}{mm} at about \SI{12}{Hz} on a flat road, with a \SI{2.5}{V} RMS command. This is consistent with Lemma~\ref{lem:ppc}, which promises boundedness, but it wastes actuator energy and excites the structure.
 
 \begin{figure*}[t]
-\centering\includegraphics[width=0.92\textwidth]{fig_stability}
-\caption{Sampled-data stability of AFC on the benchmark plant. (a) Spectral radius $\rho$ of the \SI{50}{Hz} loop against the valve/sensing lag $\tau$; the loop is stable only if $\rho<1$. (b) Closed-loop eigenvalues for the identified lag $\tau=\SI{33}{ms}$ against the unit circle.}
+\centering\includegraphics[width=0.86\textwidth]{fig_stability}
+\caption{Sampled-data stability of AFC on the benchmark plant. (a) Spectral radius $\rho$ of the \SI{50}{Hz} loop against the valve/sensing lag $\tau$ for AFC and AFC-SD; the loop is stable only if $\rho<1$. (b) Closed-loop eigenvalues of AFC and AFC-SD for the identified lag $\tau=\SI{33}{ms}$ against the unit circle.}
 \label{fig:stab}
 \end{figure*}
 
 The finding does not hinge on the identified values of $K_v$ and $\tau$. Fig.~\ref{fig:ident} repeats the identification of Section~\ref{sec:setup} on a $13\times13$ logarithmic grid, $K_v\in[1,12]\times10^{-4}$\,m/V and $\tau\in[3,120]$\,ms. Every cell whose fit error is within 0.075 of the reported indices, a valley spanning a factor 4.6 in $\tau$, has $\rho$ between 1.002 and 1.36. The lag is thus poorly identifiable from closed-loop indices, but every plant consistent with them yields an unstable \SI{50}{Hz} AFC loop.
 
 \begin{figure*}[t]
-\centering\includegraphics[width=0.92\textwidth]{fig_ident}
+\centering\includegraphics[width=0.86\textwidth]{fig_ident}
 \caption{Identifiability of the valve gain $K_v$ and lag $\tau$ from the reported experimental indices. (a) Fit error $J$; the contour encloses all cells with $J\le0.075$ and the star marks the identified point. (b) Spectral radius $\rho$ of the \SI{50}{Hz} AFC loop on the same grid; the red line is $\rho=1$. The whole good-fit valley lies on the unstable side.}
 \label{fig:ident}
 \end{figure*}
@@ -300,7 +300,7 @@ Fig.~\ref{fig:sd}(a) shows $\rho$ against $\sigma$. The loop is stable for $\sig
 
 \begin{figure*}[t]
 \centering\includegraphics[width=\textwidth]{fig_sd}
-\caption{Inner-gain design. (a) Spectral radius of the \SI{50}{Hz} loop against the inner-gain scale $\sigma$. (b) Stability--comfort trade-off: mean 4--8\,Hz acceleration gain (continuous linearisation) against $\rho$ as $\sigma$ varies; the square is AFC-SD. (c) Flat road with a \SI{1}{mm} initial offset: AFC sustains a limit cycle, AFC-SD decays.}
+\caption{Inner-gain design. (a) Spectral radius of the \SI{50}{Hz} loop against the inner-gain scale $\sigma$. (b) Stability--comfort trade-off: mean 4--8\,Hz acceleration gain (continuous linearisation) against $\rho$ as $\sigma$ varies; the circle is AFC ($\sigma=1$) and the square is AFC-SD ($\sigma=0.25$). (c) Flat road with a \SI{1}{mm} initial offset: AFC sustains a limit cycle, AFC-SD decays.}
 \label{fig:sd}
 \end{figure*}
 
@@ -534,7 +534,7 @@ Fig.~\ref{fig:bump} shows the \SI{50}{mm} bump. AFC hits the barrier, its comman
 
 \begin{figure*}[t]
 \centering\includegraphics[width=\textwidth]{fig_fixed_bump}
-\caption{\SI{50}{mm} bump at \SI{20}{km/h}. (a) Body displacement: AFC rings at $\pm\SI{45}{mm}$ outside the envelope (dashed), whereas AFC-AW-P and AFC-SD-AW-P settle. (b) Valve command: AFC switches from rail to rail; the proposed designs stay inside the rails.}
+\caption{\SI{50}{mm} bump at \SI{20}{km/h}. (a) Body displacement: AFC rings at $\pm\SI{45}{mm}$ outside the envelope (dashed), whereas AFC-AW-P and AFC-SD-AW-P settle. (b) Valve command: AFC switches from rail to rail; AFC-AW-P and the proposed AFC-SD-AW-P stay inside the rails.}
 \label{fig:bump}
 \end{figure*}
 
@@ -548,7 +548,7 @@ Fig.~\ref{fig:relax} shows how the relaxation works on this event. For AFC-AW-P 
 
 \begin{figure*}[t]
 \centering\includegraphics[width=\textwidth]{fig_awtheory}
-\caption{Numerical checks of Theorem~\ref{thm:aw}. (a), (b) Equilibrium of the relaxation for a frozen error (part~3), for the nominal $k_3=216$ and for AFC-SD ($\sigma k_3=54$): the barrier is never reached and the envelope factor grows with the error. (c) On the \SI{50}{mm} bump the unclipped $|\zeta_1|$ of AFC exceeds one, whereas AFC-AW and AFC-AW-P keep every channel inside.}
+\caption{Numerical checks of Theorem~\ref{thm:aw}. (a), (b) Equilibrium of the relaxation for a frozen error (part~3), for the nominal $k_3=216$ (AFC-AW) and for the proposed design ($\sigma k_3=54$): the barrier is never reached and the envelope factor grows with the error. (c) On the \SI{50}{mm} bump the unclipped $|\zeta_1|$ of AFC exceeds one, whereas AFC-AW and AFC-AW-P keep every channel inside.}
 \label{fig:aw}
 \end{figure*}
 
@@ -581,7 +581,7 @@ PID & 0 (0--1.9) & 0.746 & 0.577--0.893 & 4.97\\
 AFC keeps the envelope on 189 of the 200 plants, and its failures are abrupt. AFC-SD keeps it on all 200 with a narrower IAE spread, because the limit cycle that the unstable sampled loop sustains is gone: its \SI{50}{Hz} loop is stable on 193 of 200 plants, against 13 of 200 for AFC. The tuned skyhook$^\ast$ is equally robust and has the lowest IAE. The tuned LQR$^\ast$ is not: designed on the nominal plant, it saturates on more than half of the perturbed plants (median \SI{4.78}{V}). Model independence is therefore a real advantage of the AFC family over a model-based design tuned on one plant.
 
 \begin{figure*}[t]
-\centering\includegraphics[width=\textwidth]{fig_mc}
+\centering\includegraphics[width=0.9\textwidth]{fig_mc}
 \caption{200-plant Monte Carlo on the harmonic road. (a) Share of plants on which $|z_s|$ stays inside $\mu_1$, with 95\% intervals. (b) IAE spread (5th--95th percentile, median marked).}
 \label{fig:mc}
 \end{figure*}
@@ -590,8 +590,8 @@ AFC keeps the envelope on 189 of the 200 plants, and its failures are abrupt. AF
 Proposition~\ref{prop:static} predicts a comfort price: a stiff, lightly damped skyhook spring amplifies acceleration near the body resonance. The mean 4--8\,Hz road-to-acceleration gain of the sampled nonlinear loop is \SI{466}{s^{-2}} for AFC and \SI{1044}{s^{-2}} for AFC-SD, against \SI{246}{s^{-2}} for the passive suspension and 424 and \SI{586}{s^{-2}} for LQR$^\ast$ and skyhook$^\ast$. Widening the final envelope does not buy comfort back (Fig.~\ref{fig:comfort}): increasing $\mu_{1\infty}$ from 0.018 to \SI{0.05}{m} lowers the 4--8\,Hz gain of AFC-SD only from 1044 to \SI{979}{s^{-2}} while the low-frequency transmissibility rises from 0.27 to 0.54. Comfort is set by the inner pressure loop, consistent with Fig.~\ref{fig:sd}(b). The proposed design thus removes the instability and the windup but not the comfort deficit of AFC, which would require a frequency-shaped or acceleration-aware performance function.
 
 \begin{figure}[t]
-\centering\includegraphics[width=\columnwidth]{fig_comfort}
-\caption{Bound against comfort for the sampled nonlinear loop; lower left is better. Widening $\mu_{1\infty}$ moves AFC-SD to the right rather than down.}
+\centering\includegraphics[width=0.88\columnwidth]{fig_comfort}
+\caption{Bound against comfort for the sampled nonlinear loop; lower left is better. Open squares: AFC-SD with $\mu_{1\infty}$ from 0.025 to \SI{0.05}{m}. Widening $\mu_{1\infty}$ moves AFC-SD to the right rather than down.}
 \label{fig:comfort}
 \end{figure}
 
@@ -647,6 +647,7 @@ The right-hand side is negative for large $\lambda$, so $\lambda\le\bar\lambda$,
 With $\lambda\le\bar\lambda$ and $\varepsilon_3\le\bar\varepsilon_3$ the envelope-rate term $\dot\lambda/(1+\lambda)$ is bounded, so the Lyapunov argument of \cite{na2022} for channels 1 and 2 carries over to the widened envelopes $\mu_i(1+\lambda)$ under the usual boundedness hypothesis on the lumped terms. The guaranteed margin $\tilde g$ grows towards $\mu_{3\infty}$ as $\gamma_\lambda k_3/V_{\max}$ grows, but it is a worst-case bound, exponentially small in $B$.
 \end{remark}
 
+\def\IEEEbibitemsep{0pt plus .5pt}
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
 
