@@ -1,0 +1,61 @@
+\section{Output Feedback and Data-Driven Gain Tuning}\label{sec:ml}
+Two practical gaps remain. The law uses $z_s$, $\dot z_s$ and the scaled load pressure $x_5$, whereas a vehicle or rig measures only a few signals; and the inner-gain scale $\sigma$ was chosen from a model whose valve gain and lag are poorly identified (Fig.~\ref{fig:ident}). This section closes both with data from the rig itself. The control law is not changed.
+
+\subsection{Rigs and Sensors}
+A \emph{rig} is the benchmark plant with six quantities redrawn: valve gain $K_v$ ($\times0.7$--$1.3$), lag $\tau$ ($\times0.7$--$1.5$), supply pressure ($\times0.9$--$1.05$), oil stiffness ($\times0.8$--$1.1$), sprung mass ($\times0.9$--$1.2$) and damping ($\times0.8$--$1.2$). Twelve rigs are used; the reference rig has factors $(0.75,1.4,0.9,0.85,1.1,0.85)$ and the other eleven are drawn uniformly. The designer knows only the nominal model. Three sensors are sampled at \SI{50}{Hz}: body displacement $z_s$ and suspension deflection $d=z_s-z_u$ (noise standard deviation \SI{0.5}{mm} each) and body acceleration $a_s$ (\SI{0.05}{m/s^2}).
+
+\subsection{Output Feedback}
+Two estimators are compared. The first needs no actuator model. A second-order high-gain observer (HGO) \cite{khalil2014} is run on $z_s$ and on $d$,
+\begin{equation}
+\dot{\hat\xi}_1=\hat\xi_2+\tfrac{2}{\epsilon}(y-\hat\xi_1),\qquad\dot{\hat\xi}_2=\tfrac{1}{\epsilon^2}(y-\hat\xi_1),
+\end{equation}
+with $\epsilon=\SI{20}{ms}$, discretised exactly, and the pressure follows from the body force balance,
+\begin{equation}
+\hat x_5=\kappa\,\bigl(m_s a_s+b_s\hat{\dot d}+k_s\hat d\bigr)/A .
+\end{equation}
+An HGO was used for an output-feedback AFC of a hydraulic half car in \cite{wang2023}. The second estimator is an extended Kalman filter (EKF) on the nominal nonlinear model with the road as a random-walk state and the constant gain of the linearised model. We also add to the EKF a learned correction of its one-step pressure prediction: a network with two hidden layers of 16 units (433 parameters), trained on 22\,766 samples from 17 calibration runs in which a pressure transducer is fitted.
+
+\begin{table}[t]
+\centering
+\caption{Output Feedback on the Reference Rig (Proposed Controller, Model-Based Gains, Mean of Five Noise Seeds). RMSE: Error of $\hat x_5$ in MPa. $\zeta$: Largest True Normalised Error Against the Applied Envelope}
+\label{tab:est}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Bump & Harm. & Random & RMSE & \\
+Estimator & peak (mm) & IAE (m\,s) & RMS acc. & harm./rand. & $\zeta$ \\
+\midrule
+Full state (ideal) & 33.7 & 0.152 & 4.35 & -- & 0.90 \\
+HGO & 33.9 & 0.153 & 4.56 & 0.08 / 0.31 & 0.89 \\
+EKF & 36.6 & 0.156 & 4.50 & 0.15 / 0.54 & 0.92 \\
+EKF + residual & 36.2 & 0.154 & 4.48 & 0.10 / 0.52 & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:est} shows that the proposed controller loses little without full-state feedback: with the HGO the bump peak and the harmonic IAE change by less than 1\% and the random-road RMS acceleration rises by 5\%. The true normalised error stays below one against the applied envelope in every run, so the projection still protects the barrier when it acts on estimates. The learned residual lowers the pressure error of the EKF on the harmonic road by a third but leaves the closed-loop indices unchanged, and the model-free HGO is the more accurate estimator, because the accelerometer already determines the actuator force. The HGO is used in the remainder.
+
+\subsection{Gaussian-Process Tuning With a Gain-Margin Test}
+Let $\theta=(\sigma,s_1,s_2)$ scale the gains to $(s_1k_1,\,s_2k_2,\,\sigma k_3)$, with $\theta_0=(0.25,1,1)$ the model-based design of Section~\ref{sec:sd}. One trial runs the rig in closed loop on four calibration roads, none of which is a test road: a class-C random road, a harmonic road, and bumps of 40 and \SI{60}{mm}. The cost is
+\begin{equation}
+J(\theta)=\frac13\Bigl(\frac{a_{\rm rms}}{a_{\rm rms}^0}+\frac12\Bigl(\frac{p_{40}}{p_{40}^0}+\frac{p_{60}}{p_{60}^0}\Bigr)+\frac{{\rm IAE}}{{\rm IAE}^0}\Bigr),
+\end{equation}
+where $a_{\rm rms}$ is the random-road RMS acceleration, $p$ the bump peaks, IAE that of the harmonic road, and the superscript 0 marks $\theta_0$ on the same rig. Feasibility is a gain-margin test done on the rig: the \SI{60}{mm} bump is repeated with the inner gain raised by 40\%, and the RMS valve command $r$ over the flat road after the bump must satisfy
+\begin{equation}
+r(1.4\sigma,s_1,s_2)\le4\,r(\theta_0).\label{eq:margin}
+\end{equation}
+A sustained oscillation of the inner loop violates \eqref{eq:margin}, while the amplification of sensor noise by a moderately higher gain does not. Gaussian-process models \cite{rasmussen2006} of $J$ and of the constraint are fitted to the trials, and the next $\theta$ maximises the expected improvement weighted by the probability of feasibility \cite{snoek2012,gardner2014}, over $\sigma\in[0.1,1.2]$ and $s_1,s_2\in[0.4,3]$ on logarithmic scales. The budget is 40 trials, about 27 minutes of rig time. The result is scored on the three test roads of Section~\ref{sec:results}, averaged over five noise seeds.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.92\textwidth]{fig_ml}
+\caption{Data-driven gain tuning under output feedback. (a) Best feasible cost against the number of closed-loop trials on the reference rig, three repetitions each (thin lines) and their mean. (b) Change of the test-road indices from the model-based to the tuned gains on the 12 rigs. (c) Tuned inner-gain scale against the true valve gain of each rig; open markers are rigs on which the model-based design fails the gain-margin test.}
+\label{fig:ml}
+\end{figure*}
+
+\subsection{Results}
+On the reference rig the tuner returns $\theta=(0.34,0.62,2.43)$ and reduces the test-road harmonic IAE from 0.153 to \SI{0.107}{m\,s} ($-30\%$), the bump peak from 33.9 to \SI{29.4}{mm} ($-13\%$) and the random-road RMS acceleration from 4.55 to \SI{4.08}{m/s^2} ($-10\%$). Fig.~\ref{fig:ml}(a) shows that the Gaussian-process search reaches $J=0.86$ in 40 trials, against 0.94 for a random search with the same budget.
+
+Over the 12 rigs (Fig.~\ref{fig:ml}(b)) the harmonic IAE falls on every rig, by 22\% on average (10--30\%). The bump peak falls on nine rigs (median $-7\%$, range $-15\%$ to $+8\%$). The random-road acceleration is unchanged in the median ($-1\%$): it falls by 5\% on average on the seven rigs where the model-based design passes \eqref{eq:margin} and rises by 6\% on the five rigs where it fails. On those five rigs the tuner lowers $\sigma$ to 0.20--0.24, trading some comfort for the margin that the model-based value did not have; on the other seven it raises $\sigma$ to 0.26--0.34. The tuned $\sigma$ follows the true valve gain of the rig (correlation $-0.76$, Fig.~\ref{fig:ml}(c)), a quantity that the identification of Section~\ref{sec:sd} could not fix. In every run, for both gain sets, the true normalised error stays at or below 0.90 of the applied envelope.
+
+Two further uses of learning were tested and are not recommended. The learned pressure residual gave no closed-loop benefit (Table~\ref{tab:est}). Widening the envelope early from a five-sample forecast of the barrier and rail excess made the bump response worse (peak 36.5 to \SI{52.6}{mm}), because an envelope widened early also weakens the control early.
+

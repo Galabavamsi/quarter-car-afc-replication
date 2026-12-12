@@ -27,7 +27,7 @@
 \algrenewcommand\algorithmicensure{\textbf{Output:}}
 
 \begin{document}
-\title{Saturation-Aware Sampled-Data Approximation-Free Control of Electro-Hydraulic Active Suspensions With Relaxed Prescribed Performance}
+\title{Saturation-Aware Sampled-Data Approximation-Free Control of Electro-Hydraulic Active Suspensions With Gaussian-Process Gain Tuning}
 
 \author{Galaba~Vamsi,
 Nannuri~Sai~Kamal,
@@ -40,11 +40,11 @@ and~Tarigopula~Dharshan~Reddy%
 \maketitle
 
 \begin{abstract}
-Approximation-free control (AFC) with prescribed performance functions gives active suspensions a low-complexity, model-free way to enforce explicit transient bounds on body motion. Its guarantees are derived in continuous time for an unsaturated actuator, whereas electro-hydraulic suspensions are driven by digital controllers through voltage-limited servo-valves. This paper shows that both gaps matter in practice and closes them. For an electro-hydraulic quarter car whose valve parameters are identified from experimental indices reported for a laboratory rig, we show that near equilibrium AFC acts as a skyhook spring enclosed by a high-gain pressure loop, and that under a \SI{50}{Hz} zero-order hold this loop destabilises a lightly damped hydraulic mode (spectral radius 1.21) for every valve parameter set consistent with the experiment. A sampled-data design of the inner gain restores stability (spectral radius 0.94). On transients the voltage rail makes the logarithmic barrier wind up and the wheel leaves the road. We propose a saturation-driven envelope relaxation with one additional state, prove that it coincides with AFC whenever the valve is unsaturated and that the actuator channel never reaches its barrier under saturation, and add a per-sample envelope projection that keeps every normalised error below 0.9 at every sampling instant. On a \SI{50}{mm} bump the combined controller never saturates and lowers the peak dynamic tyre-load ratio from 1.77 to 0.62; on an ISO~8608 class-C road it reduces saturation from 89\% to 0.4\% of samples. Over 200 perturbed plants the stabilised design keeps the prescribed bound on every plant, against 94.5\% for AFC and 44.5\% for a nominally tuned LQR.
+Approximation-free control (AFC) with prescribed performance functions gives active suspensions a low-complexity, model-free way to enforce explicit transient bounds on body motion. Its guarantees are derived in continuous time for an unsaturated actuator, whereas electro-hydraulic suspensions are driven by digital controllers through voltage-limited servo-valves. This paper shows that both gaps matter in practice and closes them. For an electro-hydraulic quarter car whose valve parameters are identified from experimental indices reported for a laboratory rig, we show that near equilibrium AFC acts as a skyhook spring enclosed by a high-gain pressure loop, and that under a \SI{50}{Hz} zero-order hold this loop destabilises a lightly damped hydraulic mode (spectral radius 1.21) for every valve parameter set consistent with the experiment. A sampled-data design of the inner gain restores stability (spectral radius 0.94). On transients the voltage rail makes the logarithmic barrier wind up and the wheel leaves the road. We propose a saturation-driven envelope relaxation with one additional state, prove that it coincides with AFC whenever the valve is unsaturated and that the actuator channel never reaches its barrier under saturation, and add a per-sample envelope projection that keeps every normalised error below 0.9 at every sampling instant. On a \SI{50}{mm} bump the combined controller never saturates and lowers the peak dynamic tyre-load ratio from 1.77 to 0.62; on an ISO~8608 class-C road it reduces saturation from 89\% to 0.4\% of samples. Over 200 perturbed plants the stabilised design keeps the prescribed bound on every plant, against 94.5\% for AFC and 44.5\% for a nominally tuned LQR. Finally, the controller is shown to run on three sensors with almost no loss, and a Gaussian-process Bayesian optimisation tunes three of its gains on the rig in 40 closed-loop trials under a gain-margin test: over 12 rigs with different valve parameters it lowers the harmonic-road IAE by 22\% on average and lowers the inner gain on the five rigs where the model-based value lacks margin.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Active suspension, approximation-free control, prescribed performance, electro-hydraulic actuator, input saturation, anti-windup, sampled-data control, road holding.
+Active suspension, approximation-free control, prescribed performance, electro-hydraulic actuator, input saturation, anti-windup, sampled-data control, output feedback, Bayesian optimisation, road holding.
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -76,11 +76,12 @@ This paper develops a saturation-aware, sampled-data AFC for electro-hydraulic a
 \item \textbf{Inner-gain design for sampled-data stability (AFC-SD).} Because the instability lives in the inner loop, scaling only the inner gain restores stability while leaving the outer skyhook law unchanged. A design procedure and the resulting stability--comfort trade-off are given.
 \item \textbf{Saturation-driven envelope relaxation with a proof (AFC-AW).} One additional state widens all performance envelopes while the valve demand exceeds its rail. We prove that the scheme coincides with AFC whenever the valve is unsaturated, never increases the demand of any channel for a given error, admits a feasible equilibrium for any error, and keeps the actuator channel away from its barrier under saturation.
 \item \textbf{Per-sample envelope projection (AFC-AW-P).} A projection at every sampling instant keeps every relaxed normalised error below a margin $\zeta_{\max}<1$, so the barrier is finite at each sample by construction.
+\item \textbf{Output feedback and data-driven gain tuning.} The controller is run from three sensors through a high-gain observer or an extended Kalman filter, and its three gain scales are tuned on the rig by Gaussian-process Bayesian optimisation subject to a gain-margin test, which removes the dependence of the inner gain on the poorly identified valve model.
 \item \textbf{Comprehensive evaluation.} Harmonic, bump and ISO~8608 roads \cite{iso8608}, a 200-plant Monte Carlo study, LQR and skyhook controllers tuned at equal effort, a half-car extension and embedded execution cost.
 \end{itemize}
-No neural network or online approximator is used; all additions are a scalar state, a scalar gain and a projection step.
+No neural network or online approximator enters the control law; the additions to it are a scalar state, a scalar gain and a projection step, and the learning component is an offline Gaussian-process surrogate that only selects three gains.
 
-The paper is organised as follows. Section~\ref{sec:model} gives the model and the problem. Section~\ref{sec:afc} reviews AFC and derives its small-signal form. Section~\ref{sec:sd} analyses the sampled loop and designs the inner gain. Section~\ref{sec:aw} develops the relaxation, its proof and the projection. Section~\ref{sec:results} reports the simulations, Section~\ref{sec:disc} discusses limitations and Section~\ref{sec:concl} concludes.
+The paper is organised as follows. Section~\ref{sec:model} gives the model and the problem. Section~\ref{sec:afc} reviews AFC and derives its small-signal form. Section~\ref{sec:sd} analyses the sampled loop and designs the inner gain. Section~\ref{sec:aw} develops the relaxation, its proof and the projection. Section~\ref{sec:results} reports the simulations, Section~\ref{sec:ml} treats output feedback and data-driven tuning, Section~\ref{sec:disc} discusses limitations and Section~\ref{sec:concl} concludes.
 
 \section{System Model and Problem Formulation}\label{sec:model}
 \subsection{Quarter Car With Electro-Hydraulic Actuator}
@@ -599,15 +600,76 @@ Proposition~\ref{prop:static} predicts a comfort price: a stiff, lightly damped 
 Two benchmark corners carry a \SI{580}{kg} body with pitch inertia \SI{1100}{kg\,m^2} and axle distances 1.2 and \SI{1.4}{m}; each corner runs the quarter-car law on its own corner states, and the rear wheel meets the road $(a+b)/v$ later. On the bump, decentralised AFC saturates 64\% of the time and raises the RMS heave acceleration from \SI{0.39}{m/s^2} (passive) to \SI{6.6}{m/s^2} and the pitch acceleration from 0.43 to \SI{6.9}{rad/s^2}; with the relaxation these fall to \SI{1.3}{m/s^2} and \SI{0.92}{rad/s^2} with no saturation. On the harmonic road the relaxation is inactive and the two designs coincide.
 
 
+\section{Output Feedback and Data-Driven Gain Tuning}\label{sec:ml}
+Two practical gaps remain. The law uses $z_s$, $\dot z_s$ and the scaled load pressure $x_5$, whereas a vehicle or rig measures only a few signals; and the inner-gain scale $\sigma$ was chosen from a model whose valve gain and lag are poorly identified (Fig.~\ref{fig:ident}). This section closes both with data from the rig itself. The control law is not changed.
+
+\subsection{Rigs and Sensors}
+A \emph{rig} is the benchmark plant with six quantities redrawn: valve gain $K_v$ ($\times0.7$--$1.3$), lag $\tau$ ($\times0.7$--$1.5$), supply pressure ($\times0.9$--$1.05$), oil stiffness ($\times0.8$--$1.1$), sprung mass ($\times0.9$--$1.2$) and damping ($\times0.8$--$1.2$). Twelve rigs are used; the reference rig has factors $(0.75,1.4,0.9,0.85,1.1,0.85)$ and the other eleven are drawn uniformly. The designer knows only the nominal model. Three sensors are sampled at \SI{50}{Hz}: body displacement $z_s$ and suspension deflection $d=z_s-z_u$ (noise standard deviation \SI{0.5}{mm} each) and body acceleration $a_s$ (\SI{0.05}{m/s^2}).
+
+\subsection{Output Feedback}
+Two estimators are compared. The first needs no actuator model. A second-order high-gain observer (HGO) \cite{khalil2014} is run on $z_s$ and on $d$,
+\begin{equation}
+\dot{\hat\xi}_1=\hat\xi_2+\tfrac{2}{\epsilon}(y-\hat\xi_1),\qquad\dot{\hat\xi}_2=\tfrac{1}{\epsilon^2}(y-\hat\xi_1),
+\end{equation}
+with $\epsilon=\SI{20}{ms}$, discretised exactly, and the pressure follows from the body force balance,
+\begin{equation}
+\hat x_5=\kappa\,\bigl(m_s a_s+b_s\hat{\dot d}+k_s\hat d\bigr)/A .
+\end{equation}
+An HGO was used for an output-feedback AFC of a hydraulic half car in \cite{wang2023}. The second estimator is an extended Kalman filter (EKF) on the nominal nonlinear model with the road as a random-walk state and the constant gain of the linearised model. We also add to the EKF a learned correction of its one-step pressure prediction: a network with two hidden layers of 16 units (433 parameters), trained on 22\,766 samples from 17 calibration runs in which a pressure transducer is fitted.
+
+\begin{table}[t]
+\centering
+\caption{Output Feedback on the Reference Rig (Proposed Controller, Model-Based Gains, Mean of Five Noise Seeds). RMSE: Error of $\hat x_5$ in MPa. $\zeta$: Largest True Normalised Error Against the Applied Envelope}
+\label{tab:est}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Bump & Harm. & Random & RMSE & \\
+Estimator & peak (mm) & IAE (m\,s) & RMS acc. & harm./rand. & $\zeta$ \\
+\midrule
+Full state (ideal) & 33.7 & 0.152 & 4.35 & -- & 0.90 \\
+HGO & 33.9 & 0.153 & 4.56 & 0.08 / 0.31 & 0.89 \\
+EKF & 36.6 & 0.156 & 4.50 & 0.15 / 0.54 & 0.92 \\
+EKF + residual & 36.2 & 0.154 & 4.48 & 0.10 / 0.52 & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:est} shows that the proposed controller loses little without full-state feedback: with the HGO the bump peak and the harmonic IAE change by less than 1\% and the random-road RMS acceleration rises by 5\%. The true normalised error stays below one against the applied envelope in every run, so the projection still protects the barrier when it acts on estimates. The learned residual lowers the pressure error of the EKF on the harmonic road by a third but leaves the closed-loop indices unchanged, and the model-free HGO is the more accurate estimator, because the accelerometer already determines the actuator force. The HGO is used in the remainder.
+
+\subsection{Gaussian-Process Tuning With a Gain-Margin Test}
+Let $\theta=(\sigma,s_1,s_2)$ scale the gains to $(s_1k_1,\,s_2k_2,\,\sigma k_3)$, with $\theta_0=(0.25,1,1)$ the model-based design of Section~\ref{sec:sd}. One trial runs the rig in closed loop on four calibration roads, none of which is a test road: a class-C random road, a harmonic road, and bumps of 40 and \SI{60}{mm}. The cost is
+\begin{equation}
+J(\theta)=\frac13\Bigl(\frac{a_{\rm rms}}{a_{\rm rms}^0}+\frac12\Bigl(\frac{p_{40}}{p_{40}^0}+\frac{p_{60}}{p_{60}^0}\Bigr)+\frac{{\rm IAE}}{{\rm IAE}^0}\Bigr),
+\end{equation}
+where $a_{\rm rms}$ is the random-road RMS acceleration, $p$ the bump peaks, IAE that of the harmonic road, and the superscript 0 marks $\theta_0$ on the same rig. Feasibility is a gain-margin test done on the rig: the \SI{60}{mm} bump is repeated with the inner gain raised by 40\%, and the RMS valve command $r$ over the flat road after the bump must satisfy
+\begin{equation}
+r(1.4\sigma,s_1,s_2)\le4\,r(\theta_0).\label{eq:margin}
+\end{equation}
+A sustained oscillation of the inner loop violates \eqref{eq:margin}, while the amplification of sensor noise by a moderately higher gain does not. Gaussian-process models \cite{rasmussen2006} of $J$ and of the constraint are fitted to the trials, and the next $\theta$ maximises the expected improvement weighted by the probability of feasibility \cite{snoek2012,gardner2014}, over $\sigma\in[0.1,1.2]$ and $s_1,s_2\in[0.4,3]$ on logarithmic scales. The budget is 40 trials, about 27 minutes of rig time. The result is scored on the three test roads of Section~\ref{sec:results}, averaged over five noise seeds.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.92\textwidth]{fig_ml}
+\caption{Data-driven gain tuning under output feedback. (a) Best feasible cost against the number of closed-loop trials on the reference rig, three repetitions each (thin lines) and their mean. (b) Change of the test-road indices from the model-based to the tuned gains on the 12 rigs. (c) Tuned inner-gain scale against the true valve gain of each rig; open markers are rigs on which the model-based design fails the gain-margin test.}
+\label{fig:ml}
+\end{figure*}
+
+\subsection{Results}
+On the reference rig the tuner returns $\theta=(0.34,0.62,2.43)$ and reduces the test-road harmonic IAE from 0.153 to \SI{0.107}{m\,s} ($-30\%$), the bump peak from 33.9 to \SI{29.4}{mm} ($-13\%$) and the random-road RMS acceleration from 4.55 to \SI{4.08}{m/s^2} ($-10\%$). Fig.~\ref{fig:ml}(a) shows that the Gaussian-process search reaches $J=0.86$ in 40 trials, against 0.94 for a random search with the same budget.
+
+Over the 12 rigs (Fig.~\ref{fig:ml}(b)) the harmonic IAE falls on every rig, by 22\% on average (10--30\%). The bump peak falls on nine rigs (median $-7\%$, range $-15\%$ to $+8\%$). The random-road acceleration is unchanged in the median ($-1\%$): it falls by 5\% on average on the seven rigs where the model-based design passes \eqref{eq:margin} and rises by 6\% on the five rigs where it fails. On those five rigs the tuner lowers $\sigma$ to 0.20--0.24, trading some comfort for the margin that the model-based value did not have; on the other seven it raises $\sigma$ to 0.26--0.34. The tuned $\sigma$ follows the true valve gain of the rig (correlation $-0.76$, Fig.~\ref{fig:ml}(c)), a quantity that the identification of Section~\ref{sec:sd} could not fix. In every run, for both gain sets, the true normalised error stays at or below 0.90 of the applied envelope.
+
+Two further uses of learning were tested and are not recommended. The learned pressure residual gave no closed-loop benefit (Table~\ref{tab:est}). Widening the envelope early from a five-sample forecast of the barrier and rail excess made the bump response worse (peak 36.5 to \SI{52.6}{mm}), because an envelope widened early also weakens the control early.
+
 \section{Discussion}\label{sec:disc}
 \emph{Design guidance.} For a prescribed-performance suspension controller implemented digitally, the inner pressure gain should be chosen from the sampled loop, not from the continuous proof, and the envelope should be allowed to relax when the actuator saturates. The two fixes are complementary: AFC-SD removes the small-signal instability but not windup, and AFC-AW-P removes windup but leaves $\rho=1.21$; only their combination satisfies (P1)--(P3).
 
 \emph{What the explicit bound buys.} At equal effort, a well-tuned skyhook controller outperforms every AFC variant on IAE and comfort on the nominal plant and is equally robust. The case for the AFC family rests on the explicit, designer-chosen bound and on model independence, which the nominally tuned LQR lacks. The proposed extensions keep both properties and make them survive sampling and saturation.
 
-\emph{Limitations.} All results are simulations of a benchmark plant whose valve gain and lag are identified from published closed-loop indices; the lag is identifiable only within a factor of four, and the rig rendering of Fig.~\ref{fig:rig} is illustrative. Theorem~\ref{thm:aw} is a continuous-time result conditional on bounded error rates; termination of the projection and stability of AFC-SD are established numerically. The 4--8\,Hz comfort deficit is not repaired. Hardware-in-the-loop and rig experiments, a discrete-time proof of the combined scheme, and comfort-aware performance functions are the natural next steps.
+\emph{Limitations.} All results are simulations of a benchmark plant whose valve gain and lag are identified from published closed-loop indices; the lag is identifiable only within a factor of four, and the rig rendering of Fig.~\ref{fig:rig} is illustrative. Theorem~\ref{thm:aw} is a continuous-time result conditional on bounded error rates; termination of the projection and stability of AFC-SD are established numerically. The 4--8\,Hz comfort deficit is not repaired. The tuning of Section~\ref{sec:ml} is constrained but not safe during exploration: on average 16 of the 40 trials violated the gain-margin test before the search settled, so on hardware the test must be run at reduced amplitude or with a safe-exploration scheme \cite{berkenkamp2023}; the rigs are simulated and the calibration roads are few. Hardware-in-the-loop and rig experiments, a discrete-time proof of the combined scheme, and comfort-aware performance functions are the natural next steps.
 
 \section{Conclusion}\label{sec:concl}
-Approximation-free prescribed-performance control is a compact way to place a transient specification on body motion inside an active-suspension controller, but its guarantees assume continuous time and an unsaturated actuator. For an electro-hydraulic quarter car identified from experimental indices, we showed that the \SI{50}{Hz} implementation is unstable because a high-gain inner pressure loop removes the damping of an \SI{88}{Hz} hydraulic mode, for every valve parameter set consistent with the experiment, and that on large transients the voltage rail makes the barrier wind up until the wheel leaves the road. Scaling the inner gain restores sampled-data stability; a saturation-driven envelope relaxation, proved to coincide with the nominal law when the valve is unsaturated and to keep the actuator channel's barrier from being reached, removes windup; and a per-sample projection keeps every normalised error inside its envelope at every sample. Combined, the controller never saturates on a \SI{50}{mm} bump, lowers the peak tyre-load ratio from 1.77 to 0.62 and keeps the prescribed bound on all of 200 perturbed plants, with no plant model, no approximator and negligible extra computation.
+Approximation-free prescribed-performance control is a compact way to place a transient specification on body motion inside an active-suspension controller, but its guarantees assume continuous time and an unsaturated actuator. For an electro-hydraulic quarter car identified from experimental indices, we showed that the \SI{50}{Hz} implementation is unstable because a high-gain inner pressure loop removes the damping of an \SI{88}{Hz} hydraulic mode, for every valve parameter set consistent with the experiment, and that on large transients the voltage rail makes the barrier wind up until the wheel leaves the road. Scaling the inner gain restores sampled-data stability; a saturation-driven envelope relaxation, proved to coincide with the nominal law when the valve is unsaturated and to keep the actuator channel's barrier from being reached, removes windup; and a per-sample projection keeps every normalised error inside its envelope at every sample. Combined, the controller never saturates on a \SI{50}{mm} bump, lowers the peak tyre-load ratio from 1.77 to 0.62 and keeps the prescribed bound on all of 200 perturbed plants, with no plant model, no approximator and negligible extra computation. The controller runs on three sensors with almost no loss, and Gaussian-process tuning of three gain scales on the rig under a gain-margin test lowers the harmonic IAE by 22\% on average over 12 rigs while correcting the inner gain on the rigs where the model-based value lacks margin.
 
 \appendices
 \section{Proof of Theorem~\ref{thm:aw}}
