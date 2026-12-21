@@ -41,7 +41,9 @@ and~Sandeep~Kumar~Soni%
 \maketitle
 
 \begin{abstract}
-Approximation-free control (AFC) with prescribed performance functions gives active suspensions a low-complexity, model-free way to enforce explicit transient bounds on body motion. Its guarantees are derived in continuous time for an unsaturated actuator, whereas electro-hydraulic suspensions are driven by digital controllers through voltage-limited servo-valves. This paper shows that both gaps matter in practice and closes them. For an electro-hydraulic quarter car whose valve parameters are identified from experimental indices reported for a laboratory rig, we show that near equilibrium AFC acts as a skyhook spring enclosed by a high-gain pressure loop, and that under a \SI{50}{Hz} zero-order hold this loop destabilises a lightly damped hydraulic mode (spectral radius 1.21) for every valve parameter set consistent with the experiment. A sampled-data design of the inner gain restores stability (spectral radius 0.94). On transients the voltage rail makes the logarithmic barrier wind up and the wheel leaves the road. We propose a saturation-driven envelope relaxation with one additional state, prove that it coincides with AFC whenever the valve is unsaturated and that the actuator channel never reaches its barrier under saturation, and add a per-sample envelope projection that keeps every normalised error below 0.9 at every sampling instant. On a \SI{50}{mm} bump the combined controller never saturates and lowers the peak dynamic tyre-load ratio from 1.77 to 0.62; on an ISO~8608 class-C road it reduces saturation from 89\% to 0.4\% of samples. Over 200 perturbed plants the stabilised design keeps the prescribed bound on every plant, against 94.5\% for AFC and 44.5\% for a nominally tuned LQR.
+
+Approximation-free prescribed-performance control (AFC) offers a low-complexity, model-independent framework for active suspensions, but its conventional guarantees assume continuous-time implementation and unsaturated actuation. This paper develops a saturation-aware sampled-data AFC framework for electro-hydraulic suspensions. Small-signal analysis reveals a skyhook-type feedback action, while exact zero-order-hold discretisation shows that the conventional \SI{50}{Hz} implementation is unstable, with a spectral radius of 1.21. Inner-loop gain scaling restores nominal sampled-data stability, reducing the spectral radius to 0.94. To address actuator saturation, a dynamic envelope-relaxation mechanism is introduced, with continuous-time analysis establishing non-negativity and actuator-channel barrier avoidance under stated boundedness conditions. A per-sample projection further constrains normalised errors at sampling instants, provided the projection terminates successfully. Simulations show that the combined design eliminates saturation on a \SI{50}{mm} bump and reduces the peak dynamic tyre-load ratio from 1.77 to 0.62. On an ISO class-C road, the saturation frequency decreases from 89\% to 0.4\% of sampling instants. A 200-plant Monte Carlo study further assesses sampled-data stability under parameter variations. The results demonstrate the benefits of combining inner-loop gain scaling and saturation-driven envelope relaxation for electro-hydraulic active-suspension control.
+
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -49,58 +51,87 @@ Active suspension, approximation-free control, prescribed performance, electro-h
 \end{IEEEkeywords}
 
 \section{Introduction}
-\IEEEPARstart{A}{ctive} suspensions place a force actuator between the vehicle body and the wheel to improve ride comfort and road holding beyond what passive springs and dampers allow \cite{hrovat1997,tseng2015}. Electro-hydraulic actuators remain attractive for this task because of their force density, but they add a pressure dynamic, a nonlinear servo-valve and a hard voltage limit to the vehicle dynamics \cite{merritt1967,jelali2003,alleyne1995}. In a production or test vehicle the controller is also a sampled program on an electronic control unit. Three requirements therefore meet in one loop: the body motion must respect a transient specification, the tyre must stay on the road on large transients, and the design must survive sampling, saturation and parameter uncertainty.
 
-Prescribed performance control (PPC) addresses the first requirement directly \cite{bechlioulis2008}. Each tracking error is normalised by a decaying envelope and passed through a logarithmic transformation that grows without bound at the envelope, so that keeping the transformed error bounded keeps the original error inside the envelope for all time. The approximation-free variant (AFC) of Bechlioulis and Rovithakis \cite{bechlioulis2014} removes the need for a plant model or for neural or fuzzy approximators: the control law is a cascade of proportional actions on transformed errors. Its low complexity and model independence have made it attractive for vehicle suspensions with hydraulic actuators \cite{huang2018,na2022}, where it has been reported to keep the body displacement inside a shrinking envelope with a small, smooth valve command.
+\IEEEPARstart{A}{ctive} suspensions use force actuators between the vehicle body and wheels to improve ride comfort and road holding beyond the capabilities of passive suspensions \cite{tseng2015}. Electro-hydraulic actuators are attractive because of their high force density, but introduce additional pressure dynamics, nonlinear servo-valve behaviour, and hard voltage constraints \cite{jelali2003}. Moreover, practical controllers operate digitally on electronic control units. Consequently, active-suspension control must address transient performance, actuator saturation, and the effects of sampled-data implementation and parameter uncertainty within a unified framework.
 
-The stability arguments behind these designs share three assumptions: time is continuous, the control enters the dynamics without saturation, and the lumped uncertainties remain bounded. The first two are not met by a digital controller driving a voltage-limited servo-valve. This paper examines what happens when they fail and how to repair the controller without giving up its model independence.
+Prescribed-performance control (PPC) provides a systematic means of enforcing transient error bounds \cite{bechlioulis2008}. It normalises each tracking error by a prescribed time-varying envelope and applies a logarithmic transformation that becomes unbounded at the envelope boundary. Thus, bounded transformed errors ensure strict containment within the prescribed envelopes. AFC, introduced by Bechlioulis and Rovithakis \cite{bechlioulis2014}, avoids explicit plant modelling and neural- or fuzzy-function approximators by constructing the control law through a recursive cascade of proportional actions on transformed errors. Its simplicity and model independence have motivated applications to electro-hydraulic vehicle suspensions \cite{huang2018,na2022}, including reported improvements in body-displacement tracking with smooth valve commands.
+
+However, the conventional PPC/AFC stability analysis relies on continuous-time implementation, unsaturated actuation, and bounded lumped uncertainties. These assumptions are not automatically satisfied by a digitally implemented controller driving a voltage-limited servo valve. In particular, sampling can alter closed-loop stability, while actuator saturation can invalidate the prescribed-performance guarantees. This paper investigates these limitations and develops a saturation-aware sampled-data AFC framework that retains the model-independent structure of the original controller.
+
 
 \begin{figure}[t]
 \centering
 \input{figs/fig_rig_full.tex}
-\caption{Illustrative model of the electro-hydraulic quarter-car test rig considered in this paper (path-traced rendering; geometry schematic). The body and the wheel carrier slide on linear guides, a hydraulic shaker drives the road plate, and a servo-valve-controlled double-acting cylinder acts in parallel with the suspension spring and damper.}
+\caption{ Illustrative rendering of the electro-hydraulic quarter-car test rig, showing the guided masses, hydraulic road shaker, and servo-valve-controlled suspension actuator.
+}
 \label{fig:rig}
 \end{figure}
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 \subsection{Related Work}
-\emph{Active suspension control.} Optimal and robust linear designs such as LQR and $\mathcal H_\infty$ control are well established \cite{hrovat1997,tseng2015}, and skyhook damping remains a reference for comfort \cite{karnopp1974}. Time-domain constraints on suspension travel, tyre load and actuator force have been handled by adaptive backstepping with barrier functions \cite{sun2013tmech} and by adaptive robust control of electro-hydraulic actuators \cite{sun2013tcst}; nonlinear adaptive control of the hydraulic actuator itself goes back to \cite{alleyne1995}, with later filter-based adaptive \cite{sun2016} and active-disturbance-rejection designs \cite{qin2025}. Recent work in this journal includes $\mu$-synthesis PID control of a full car \cite{feng2023}, generalised skyhook--groundhook strategies \cite{liu2023}, and fault-tolerant control under delays \cite{li2024} or cyber-attacks \cite{arumugam2024}. Learning-based designs use neural approximators \cite{liu2019} or deep reinforcement learning \cite{lee2023}. Most of these designs need an accurate actuator model or a trained approximator.
 
-\emph{Prescribed performance and funnel control.} PPC was introduced in \cite{bechlioulis2008} and made approximation-free in \cite{bechlioulis2014}; funnel control \cite{ilchmann2002,berger2018} pursues the same aim with time-varying gains. Applications to vehicle suspensions include adaptive PPC \cite{huang2015}, approximation-free designs for quarter, half and full cars \cite{huang2018,na2020,na2022,wu2022}, PPC with actuator-failure compensation \cite{liu2020tie}, sliding-mode PPC \cite{liu2021tsmc}, event-triggered finite-time PPC \cite{zeng2022} and reference-model-based PPC \cite{liu2025}; PPC has also been applied to electro-hydrostatic actuators \cite{yao2025}.
+\emph{Active-suspension control:}
+Established approaches include optimal and robust linear control, such as LQR and $\mathcal H_\infty$ designs, while skyhook damping remains a benchmark for ride comfort \cite{tseng2015}. Suspension-travel, tyre-load, and actuator-force constraints have been addressed through adaptive backstepping with barrier functions \cite{sun2013tmech}, adaptive robust electro-hydraulic control \cite{sun2013tcst}, filter-based adaptation \cite{sun2016}, and active-disturbance-rejection control \cite{qin2025}. Recent contributions include $\mu$-synthesis PID control for full vehicles \cite{feng2023}, generalised skyhook--groundhook strategies \cite{liu2023}, and fault-tolerant control under delays \cite{li2024} and cyber-attacks \cite{arumugam2024}. Learning-based approaches employ neural approximators \cite{liu2019} and deep reinforcement learning \cite{lee2023}. Many of these methods rely on plant or actuator models, or require trained function approximators.
 
-\emph{Saturation and sampling.} Funnel control with input saturation was analysed in \cite{hopfe2010}, where feasibility requires a sufficiently large saturation level relative to the funnel. Performance functions that are modified online under input saturation were proposed for general nonlinear systems in \cite{yong2020,ji2024}, and for active suspensions saturation has recently been addressed by re-adjustable performance boundaries \cite{jiang2026} and boundary-triggered reference compensation \cite{fan2026}.
-Classical anti-windup theory \cite{tarbouriech2009,galeani2009,zaccarian2011} augments a controller designed without saturation with a compensator that acts only when the input saturates; the relaxation proposed here follows that principle but acts on the performance envelope instead of on controller states. Sampled-data implementation of continuous-time nonlinear designs can destroy their guarantees \cite{nesic2004,chen1995}; for PPC and funnel controllers, sampled-data and event-triggered versions have been developed for generic plants \cite{li2018,xu2023,lanza2024}. The present design differs from the saturation-handling schemes above in three respects: it leaves the approximation-free law unchanged, it reduces exactly to the nominal law whenever the actuator is unsaturated, and it is analysed together with the sampled-data implementation. To the best of our knowledge, the destabilising interaction between zero-order-hold sampling and the inner pressure loop of an AFC suspension controller has not been reported.
+\emph{Prescribed-performance and funnel control:}
+PPC was introduced in \cite{bechlioulis2008} and extended to approximation-free control in \cite{bechlioulis2014}, while funnel control achieves related transient constraints through time-varying feedback gains \cite{ilchmann2002,berger2018}. Suspension applications include adaptive PPC \cite{huang2015}, approximation-free control of quarter-, half-, and full-car models \cite{huang2018,na2020,na2022}, actuator-failure compensation \cite{liu2020tie}, sliding-mode PPC \cite{liu2021tsmc}, event-triggered finite-time PPC \cite{zeng2022}, and reference-model-based PPC \cite{liu2025}. PPC has also been applied to electro-hydrostatic actuators \cite{yao2025}.
+
+\emph{Actuator saturation and sampled-data control:}
+Input-constrained funnel control was studied in \cite{hopfe2010}, where feasibility depends on the available saturation level. Online adaptation of performance functions under actuator constraints has since been developed for general nonlinear systems \cite{yong2020,ji2024} and active suspensions \cite{jiang2026,fan2026}. Classical anti-windup methods compensate for saturation-induced discrepancies between commanded and applied inputs \cite{tarbouriech2009,galeani2009}. The proposed approach follows the same principle but adapts the performance envelopes rather than augmenting the controller states. Separately, sampled-data implementation can invalidate guarantees established for continuous-time nonlinear controllers \cite{nesic2004,chen1995}; sampled-data and event-triggered PPC and funnel designs have therefore been studied for general nonlinear plants \cite{xu2023,lanza2024}.
+
+Despite these developments, the interaction between zero-order-hold sampling and the inner hydraulic pressure loop in approximation-free suspension control remains insufficiently addressed. This paper investigates that interaction and combines inner-loop gain scaling with saturation-driven envelope relaxation and sampled-data projection. Unlike conventional anti-windup compensation, the proposed mechanism retains the AFC recursion and reduces to nominal AFC when the actuator is unsaturated and the relaxation state is zero.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 
 \subsection{Contributions}
-This paper develops a saturation-aware, sampled-data AFC for electro-hydraulic active suspensions. Its contributions are:
-\begin{itemize}
-\item \textbf{Small-signal and sampled-data analysis of AFC.} We show that near equilibrium AFC is a skyhook spring with a negligible damper enclosed by a high-gain pressure loop, and that under a zero-order hold (ZOH) this inner loop removes the damping of a lightly damped hydraulic mode. On a benchmark plant whose valve parameters are identified from experimental indices reported for a laboratory rig \cite{na2022}, the \SI{50}{Hz} loop is unstable for every valve parameter set consistent with those indices.
-\item \textbf{Inner-gain design for sampled-data stability (AFC-SD).} Because the instability lives in the inner loop, scaling only the inner gain restores stability while leaving the outer skyhook law unchanged. A design procedure and the resulting stability--comfort trade-off are given.
-\item \textbf{Saturation-driven envelope relaxation with a proof (AFC-AW).} One additional state widens all performance envelopes while the valve demand exceeds its rail. We prove that the scheme coincides with AFC whenever the valve is unsaturated, never increases the demand of any channel for a given error, admits a feasible equilibrium for any error, and keeps the actuator channel away from its barrier under saturation.
-\item \textbf{Per-sample envelope projection (AFC-AW-P).} A projection at every sampling instant keeps every relaxed normalised error below a margin $\zeta_{\max}<1$, so the barrier is finite at each sample by construction.
-\item \textbf{Comprehensive evaluation.} Harmonic, bump and ISO~8608 roads \cite{iso8608}, a 200-plant Monte Carlo study, LQR and skyhook controllers tuned at equal effort, a half-car extension and embedded execution cost.
-\end{itemize}
-No neural network or online approximator is used; all additions are a scalar state, a scalar gain and a projection step.
 
-The paper is organised as follows. Section~\ref{sec:model} gives the model and the problem. Section~\ref{sec:afc} reviews AFC and derives its small-signal form. Section~\ref{sec:sd} analyses the sampled loop and designs the inner gain. Section~\ref{sec:aw} develops the relaxation, its proof and the projection. Section~\ref{sec:results} reports the simulations, Section~\ref{sec:disc} discusses limitations and Section~\ref{sec:concl} concludes.
+This paper develops a saturation-aware sampled-data AFC framework for electro-hydraulic active suspensions. The main contributions are:
+\begin{enumerate}
+    \item \textbf{Sampled-data stability analysis and inner-gain design:}
+    The local AFC dynamics are characterised through an equivalent skyhook-type representation. Zero-order-hold analysis reveals nominal instability arising from the interaction between the outer AFC loop and hydraulic pressure dynamics. Scaling the inner-loop gain restores nominal sampled-data stability while preserving the quasi-steady outer-loop action, and provides a tunable stability--comfort trade-off.
+
+    \item \textbf{Saturation-driven envelope relaxation:}
+    A dynamic relaxation mechanism with one additional scalar state adapts the prescribed-performance envelopes during actuator saturation. Its continuous-time analysis establishes non-negativity of the relaxation state and actuator-channel barrier avoidance under explicitly stated boundedness conditions.
+
+    \item \textbf{Sampled-data envelope projection:}
+    A projection procedure constrains the relaxed normalised errors within a prescribed margin at sampling instants, provided the projection algorithm terminates successfully.
+
+    \item \textbf{Numerical evaluation:}
+    The proposed framework is assessed under harmonic, bump, and ISO 8608 class-C road excitations through comparative simulations, a 200-plant Monte Carlo study, and a half-car extension. These studies examine sampled-data stability, saturation mitigation, and suspension performance.
+\end{enumerate}
+
+
+The remainder of the paper is organised as follows. Section~\ref{sec:model} presents the electro-hydraulic suspension model and problem formulation. Section~\ref{sec:afc} introduces the AFC scheme and derives its small-signal representation. Section~\ref{sec:sd} examines sampled-data stability and determines the inner-loop gain. Section~\ref{sec:aw} develops the saturation-driven envelope relaxation mechanism, establishes its analytical properties, and presents the sampled-data projection. Section~\ref{sec:results} evaluates the proposed framework through numerical simulations, and Section~\ref{sec:concl} concludes the paper.
+
 
 \section{System Model and Problem Formulation}\label{sec:model}
-\subsection{Quarter Car With Electro-Hydraulic Actuator}
-Fig.~\ref{fig:mech} shows the quarter car. With body displacement $z_s$, wheel displacement $z_u$, road input $z_r$ and suspension deflection $d=z_s-z_u$,
+\subsection{Quarter-Car Model With Electro-Hydraulic Actuation}
+Consider the electro-hydraulic quarter-car suspension shown in Fig.~\ref{fig:mech}.  Let $z_s$, $z_u$, and $z_r$ denote the sprung-mass, unsprung-mass, and road displacements, respectively, measured from the static equilibrium position, with the upward direction taken as positive. The suspension deflection is $d=z_s-z_u$. The vertical dynamics are described by
 \begin{align}
 m_s\ddot z_s&=-F_s-F_d+F,\label{eq:ms}\\
 m_u\ddot z_u&=F_s+F_d-F_t-F,\label{eq:mu}
 \end{align}
-where $F_s=k_sd$ is the spring force, $F_d=b_s\dot d$ the damper force, $F_t=k_t(z_u-z_r)$ the tyre force and $F=AP_L$ the actuator force with piston area $A$ and load pressure $P_L$. The servo-valve and cylinder follow the standard model \cite{merritt1967,alleyne1995}
+where $F_s=k_sd$ is the spring force, $F_d=b_s\dot d$ the damper force, $F_t=k_t(z_u-z_r)$ the tyre force and  $m_s$ and $m_u$ are the sprung and unsprung masses, $k_s$ and $k_t$ are the suspension and tyre stiffnesses, and $b_s$ is the passive damping coefficient. The actuator force is given by $F=AP_L$, where $A$ is the effective piston area and $P_L$ is the hydraulic load pressure.
+
+The hydraulic actuator is represented by the pressure and servo-valve dynamics \cite{merritt1967,alleyne1995}.
 \begin{align}
 \dot P_L&=-\beta P_L-\alpha A\dot d+\gamma x_v\sqrt{P_s-\operatorname{sgn}(x_v)P_L},\label{eq:pl}\\
-\tau\dot x_v&=-x_v+K_vu,\qquad |u|\le V_{\max},\label{eq:xv}
+\tau\dot x_v&=-x_v+K_vu,\label{eq:xv}
 \end{align}
-where $x_v$ is the spool position, $P_s$ the supply pressure, $\alpha,\beta,\gamma$ hydraulic coefficients, $K_v$ the valve gain, $\tau$ an effective valve and sensing lag, $u$ the valve voltage and $V_{\max}=\SI{5}{V}$ the voltage rail. The state is
-\begin{equation}
-x=[x_1,\dots,x_6]^{\mathsf T}=[z_s,\ \dot z_s,\ z_u,\ \dot z_u,\ \kappa P_L,\ x_v]^{\mathsf T},
-\label{eq:state}
-\end{equation}
-with a pressure scale $\kappa$ that brings $x_5$ to the order of the other control variables. Table~\ref{tab:par} lists the parameters.
+where $P_s$ is the supply pressure, $x_v$ is the valve-spool displacement, and $u$ is the applied valve voltage. The parameters $\alpha$, $\beta$, and $\gamma$ represent the lumped hydraulic coefficients, while $K_v$ and $\tau$ denote the valve gain and effective valve/sensing lag, respectively. The valve voltage is constrained by $|u|\le V_{\max}$.
+
+To obtain a convenient state representation, introduce the scaled pressure state $x_5=\kappa P_L$, where $\kappa>0$ is a pressure-scaling factor. The state vector is then defined as
+\begin{align} \label{eq:state}
+x=\begin{bmatrix}
+z_s&\dot z_s&z_u&\dot z_u&\kappa P_L&x_v
+\end{bmatrix}^{T}.    
+\end{align}
+Consequently, the actuator force can also be expressed as
+$F=\frac{A}{\kappa}x_5.$ The scaling factor $\kappa $ is introduced only for numerical conditioning and does not modify the physical actuator dynamics. Its value is given in Table~\ref{tab:par}.
+
+The mechanical parameters are adopted from the Alleyne–Hedrick quarter-car model \cite{alleyne1995}. The valve gain $K_v$ and effective lag $\tau$, which are not directly specified for the voltage-driven implementation considered here, are estimated using the experimental performance indices reported in \cite{na2022}. Thus, the resulting hydraulic model is a benchmark model calibrated against published experimental indices, rather than a direct identification from the present experimental setup. The identified values are used for plant simulation and sampled-data gain design; the approximation-free outer control law does not require these model parameters.
 
 \begin{figure}[t]
 \centering
@@ -134,248 +165,477 @@ with a pressure scale $\kappa$ that brings $x_5$ to the order of the other contr
   \draw[dim] (2.05,1.325)--(0.75,1.325); \draw[->] (0.75,1.325)--(0.75,1.925) node[left] {$z_u$};
   \draw[->] (0.75,0)--(0.75,0.6) node[left] {$z_r$};
 \end{tikzpicture}
-\caption{Quarter car with an electro-hydraulic actuator. The spring $k_s$, damper $b_s$ and cylinder ($F=AP_L$) act in parallel; the servo-valve meters oil to the cylinder from the voltage $u$. Displacements are measured from static equilibrium, upward positive.}
+\caption{ Quarter-car model with a parallel electro-hydraulic actuator, servo-valve voltage input, and upward-positive displacements measured from static equilibrium.
+}
 \label{fig:mech}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!t]
 \centering
 \caption{Benchmark Plant and Controller Parameters}
 \label{tab:par}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{L{2.95cm}cr}
-\toprule
-Parameter & Symbol & Value\\
-\midrule
-Sprung / unsprung mass & $m_s$, $m_u$ & 290 / 59\,kg\\
-Spring / tyre stiffness & $k_s$, $k_t$ & 16\,812 / 190\,000\,N/m\\
-Passive damper & $b_s$ & 1000\,N\,s/m\\
-Piston area / supply pressure & $A$, $P_s$ & $3.35{\times}10^{-4}$\,m$^2$ / 10.34\,MPa\\
-Hydraulic coefficients & $\alpha,\beta,\gamma$ & $4.515{\times}10^{13}$, 1, $1.545{\times}10^{9}$\\
-Valve gain (identified) & $K_v$ & $5{\times}10^{-4}$\,m/V\\
-Valve/sensing lag (identified) & $\tau$ & \SI{33}{ms}\\
-Voltage rail, sampling period & $V_{\max}$, $T$ & \SI{5}{V}, \SI{20}{ms}\\
-\midrule
-Envelopes $\mu_{i0}\to\mu_{i\infty}$ & $\mu_1,\mu_2,\mu_3$ & $0.2{\to}0.018$\,m, $110{\to}90$, $100{\to}80$\\
-Envelope decay rates & $\alpha_1,\alpha_2,\alpha_3$ & 3, 2, 2\,s$^{-1}$\\
-AFC gains & $k_1,k_2,k_3$ & 25.5, 12, 216\\
-Inner-gain scale (AFC-SD) & $\sigma$ & 0.25\\
-Relaxation decay / gain & $\ell$, $\gamma_\lambda$ & 0.5\,s$^{-1}$, 5\,s$^{-1}$\\
-Projection margin & $\zeta_{\max}$ & 0.9\\
-\bottomrule
+\begin{tabular}{lll}
+\hline
+\textbf{Parameter} & \textbf{Symbol} & \textbf{Value}\\
+\hline
+Sprung/unsprung mass
+& $m_s,m_u$ & $290/59$ kg\\
+
+Suspension/tyre stiffness
+& $k_s,k_t$ & $16812/190000$ N/m\\
+
+Passive damping
+& $b_s$ & $1000$ N\,s/m\\
+
+Piston area
+& $A$ & $3.35\times10^{-4}$ m$^2$\\
+
+Supply pressure
+& $P_s$ & $10.34$ MPa\\
+
+Hydraulic coefficients
+& $\alpha,\beta,\gamma$
+& $4.515\times10^{13},\,1,\,1.545\times10^9$\\
+
+Identified valve gain
+& $K_v$ & $5\times10^{-4}$ m/V\\
+
+Identified effective lag
+& $\tau$ & $33$ ms\\
+
+Voltage limit
+& $V_{\max}$ & $5$ V\\
+
+Pressure-scaling factor
+& $\kappa$ & $10^{-6}$ ($x_5$ in MPa)\\
+
+Sampling period
+& $T$ & $20$ ms\\
+\hline
 \end{tabular}
 \end{table}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Road Excitation and Sampled-Data Implementation}
 
-The mechanical and hydraulic constants are those of the Alleyne--Hedrick quarter car \cite{alleyne1995}. For a voltage-driven valve, $K_v$ and $\tau$ are not available in the literature; Section~\ref{sec:setup} identifies them from experimental performance indices reported for a laboratory rig \cite{na2022}.
+The suspension is evaluated under three representative road excitations:
+(i) a harmonic road input with an amplitude of $43$ mm and frequency of $0.505$ Hz;
+(ii) a half-sine bump of height $50$ mm and length $2.5$ m, traversed at $20$ km/h; and
+(iii) a stochastic class-C road profile generated according to the ISO~8608 spatial road spectrum~\cite{iso8608}, with a vehicle speed of $54$ km/h.
 
-\subsection{Road Inputs and Digital Implementation}
-Three road classes are used: a harmonic input of amplitude \SI{43}{mm} at \SI{0.505}{Hz}, a half-sine bump \SI{50}{mm} high and \SI{2.5}{m} long crossed at \SI{20}{km/h}, and a class-C random road generated from the ISO~8608 spectrum \cite{iso8608} at \SI{54}{km/h}. The controller samples the state every $T=\SI{20}{ms}$ and holds its command between samples:
+The controller is implemented digitally with a sampling period $T=20$ ms, corresponding to a sampling frequency of $50$ Hz. The controller output is updated at the sampling instants $t_k=kT$ and held constant between consecutive updates. Accordingly,
 \begin{equation}
-u(t)=\sat_{V_{\max}}\bigl(u_{\mathrm{raw}}(t_k)\bigr),\qquad t\in[t_k,t_k+T),
+u(t)=\operatorname{sat}_{V_{\max}}
+\left(u_{\mathrm{raw}}(t_k)\right),
+\quad t\in[t_k,t_{k+1}),
 \label{eq:zoh}
 \end{equation}
-where $u_{\mathrm{raw}}$ is the unclipped controller output and $\sat_V(v)=\max\{-V,\min\{V,v\}\}$.
-
-\subsection{Performance Measures and Problem Statement}
-Body motion is measured by $\mathrm{IAE}=\int|z_s|\,\mathrm dt$, $\mathrm{ITAE}=\int t|z_s|\,\mathrm dt$ and $\mathrm{ITSE}=\int tz_s^2\,\mathrm dt$, comfort by the RMS body acceleration and by the mean road-to-acceleration gain in the 4--8\,Hz band to which humans are most sensitive \cite{iso2631}, and road holding by the dynamic tyre-load ratio
-\begin{equation}
-\eta=\max_t\frac{|k_t(z_u-z_r)|}{(m_s+m_u)g},
-\label{eq:tyre}
-\end{equation}
-where $\eta>1$ means that the wheel leaves the road. The actuator is characterised by the RMS command and by the fraction of samples with $|u_{\mathrm{raw}}|>V_{\max}$.
-
-\begin{problem}
-Without using a model of the plant in the control law, design a sampled controller for \eqref{eq:ms}--\eqref{eq:zoh} such that (P1) the \SI{50}{Hz} closed loop is locally exponentially stable; (P2) under valve saturation the logarithmic barrier is never reached and the controller reverts to the nominal prescribed-performance law once the valve is unsaturated; and (P3) every normalised error is strictly inside its envelope at every sampling instant.
-\end{problem}
-
+where $u_{\mathrm{raw}}$ is the unconstrained controller command and $ \operatorname{sat}_{V_{\max}}(v)
+=
+\max\{-V_{\max},\min(V_{\max},v)\}.$
+The saturation operator represents the physical voltage limitation of the servo valve. In particular, the controller-generated command $u_{\mathrm{raw}}$ and the applied voltage $u$ are distinguished throughout the paper.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Approximation-Free Prescribed-Performance Control}\label{sec:afc}
-\subsection{Performance Functions and the AFC Recursion}
-Each channel $i\in\{1,2,3\}$ has a performance function and an error transformation \cite{bechlioulis2008,bechlioulis2014}
+
+This section recalls the approximation-free prescribed-performance control law adopted in this work and examines its local small-signal structure. The purpose is twofold: first, to establish the nominal three-channel control recursion; and second, to identify
+the equivalent feedback action that governs the local behaviour of the electro-hydraulic suspension. 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Performance Functions and AFC Recursion}
+\label{subsec:afc_recursion}
+
+For each channel $i\in\{1,2,3\}$, define the prescribed-performance function \cite{bechlioulis2008,bechlioulis2014}
+\begin{equation}
+    \mu_i(t)
+    =
+    \left(\mu_{i0}-\mu_{i\infty}\right)e^{-\alpha_i t}
+    +\mu_{i\infty},
+    \label{eq:performance_function}
+\end{equation}
+where $\mu_{i0}>\mu_{i\infty}>0$ and $\alpha_i>0$ determine the initial envelope, the ultimate envelope, and its rate of convergence, respectively. The corresponding normalized error and transformed error are
+\begin{equation}
+    \zeta_i(t)=\frac{e_i(t)}{\mu_i(t)},~
+    \epsilon_i(t)     =
+    \operatorname{artanh}\big(\zeta_i(t)\big)
+    =     \frac{1}{2}
+    \ln\left(\frac{1+\zeta_i(t)}{1-\zeta_i(t)}\right).
+    \label{eq:error_transformation}
+\end{equation}
+The transformation is well-defined for $|\zeta_i|<1$, equivalently $|e_i|<\mu_i$. Moreover, boundedness of $\epsilon_i$ implies strict containment of the corresponding error within its prescribed envelope.
+
+Following the AFC construction in \cite{bechlioulis2014,huang2018,na2022}, the controller is
+organized as a three-channel recursion:
 \begin{equation}
 \begin{aligned}
-\mu_i(t)&=(\mu_{i0}-\mu_{i\infty})e^{-\alpha_it}+\mu_{i\infty},\\
-\zeta_i&=\frac{e_i}{\mu_i},\qquad \varepsilon_i=\artanh\zeta_i=\tfrac12\ln\frac{1+\zeta_i}{1-\zeta_i}.
+    e_1 &= x_1,        & u_1 &= -k_1\epsilon_1,\\
+    e_2 &= x_2-u_1,    & u_2 &= -k_2\epsilon_2,\\
+    e_3 &= x_5-u_2,    & u_{\mathrm{raw}} &= -k_3\epsilon_3,
 \end{aligned}
-\label{eq:ppf}
+\label{eq:afc_recursion}
 \end{equation}
-The transformed error $\varepsilon_i$ is finite if and only if $|e_i|<\mu_i$. AFC applies a proportional action to each transformed error in a cascade from body position to valve voltage \cite{bechlioulis2014,huang2018,na2022}:
-\begin{equation}
-\begin{aligned}
-e_1&=x_1, & u_1&=-k_1\varepsilon_1,\\
-e_2&=x_2-u_1, & u_2&=-k_2\varepsilon_2,\\
-e_3&=x_5-u_2, & u_{\mathrm{raw}}&=-k_3\varepsilon_3.
-\end{aligned}
-\label{eq:afc}
-\end{equation}
-The first step turns a position error into a desired body velocity $u_1$, the second a velocity error into a desired scaled pressure $u_2$, and the third a pressure error into a valve voltage. No derivative of a virtual control and no model term appears, unlike in backstepping.
+where $k_i>0$ are the AFC gains. Here, $u_1$ represents a virtual body-velocity command, $u_2$ a virtual scaled-pressure command, and $u_{\mathrm{raw}}$ the unconstrained servo-valve voltage demand. Thus, the recursion successively regulates the body displacement, body velocity, and scaled hydraulic pressure without requiring derivatives of virtual controls or explicit cancellation of the plant nonlinearities. For the ideal continuous-time and unsaturated implementation, the standard prescribed-performance result can be stated as follows.
 
 \begin{assumption}\label{as:afc}
-(A1) The controller acts in continuous time. (A2) The control enters $\dot x_5$ with a known sign and without saturation. (A3) The lumped plant terms in each channel remain bounded on the maximal solution interval.
+ The following conditions hold for the
+continuous-time nominal AFC analysis:
+(i) The control input acts continuously on the actuator
+    channel. 
+(ii) The control direction in the scaled-pressure channel is     known and the actuator input is not saturated.
+(iii) The lumped terms appearing in the transformed error
+    dynamics remain bounded on the interval of existence of the     closed-loop solution.
 \end{assumption}
 
-\begin{lemma}[\cite{bechlioulis2014,na2022}]\label{lem:ppc}
-Under Assumption~\ref{as:afc}, if $|e_i(0)|<\mu_i(0)$ then every $\varepsilon_i$ stays bounded, $|\varepsilon_i|\le\varepsilon_{Mi}$, and hence $|e_i(t)|\le\mu_i(t)\tanh\varepsilon_{Mi}<\mu_i(t)$ for all $t\ge0$.
+\begin{lemma} (\cite{bechlioulis2014,na2022}) \label{lem:ppc}
+Suppose Assumption \ref{as:afc} holds and the
+initial errors satisfy
+\begin{equation}
+    |e_i(0)|<\mu_i(0),\qquad i\in\{1,2,3\}.
+    \label{eq:initial_envelope_condition}
+\end{equation}
+Then the transformed errors $\epsilon_i(t)$ remain bounded on the
+interval of existence of the closed-loop solution. Consequently,
+there exist finite constants $\epsilon_{Mi}>0$ such that
+\begin{equation}
+    |\epsilon_i(t)|\leq\epsilon_{Mi},
+    \qquad
+    |e_i(t)|
+    \leq
+    \mu_i(t)\tanh(\epsilon_{Mi})
+    <\mu_i(t).
+    \label{eq:afc_envelope_containment}
+\end{equation}    
 \end{lemma}
 
-Lemma~\ref{lem:ppc} guarantees ultimate boundedness inside the envelope, not convergence. Assumptions (A1) and (A2) are exactly those violated by a digital controller driving a voltage-limited valve; the rest of the paper addresses them.
+Lemma \ref{lem:ppc} establishes boundedness of the transformed errors and strict containment within the prescribed envelopes under the stated continuous-time assumptions. It does not, by itself,
+establish convergence of the tracking errors to zero. More
+importantly, its assumptions do not directly cover the digital implementation in \eqref{eq:zoh}, where the command is held between sampling instants and is subject to a hard voltage constraint. Therefore, the result is used here only to characterize the nominal continuous-time AFC design; sampled-data stability and saturation-induced barrier effects are addressed separately.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Local Small-Signal Interpretation}
+\label{subsec:afc_small_signal}
 
-\subsection{Small-Signal Form}
-For $|\zeta_i|\ll1$, $\varepsilon_i\approx\zeta_i$, and \eqref{eq:afc} with the envelopes at their final values collapses to a linear state feedback.
+The local behaviour of the AFC law can be examined around the
+static equilibrium. For sufficiently small normalized errors,
+$|\zeta_i|\ll 1$, the inverse hyperbolic tangent admits the
+approximation
+\begin{equation}
+    \epsilon_i
+    =
+    \operatorname{artanh}(\zeta_i)
+    \approx \zeta_i
+    =
+    \frac{e_i}{\mu_i(t)}.
+    \label{eq:small_signal_transform}
+\end{equation}
+Furthermore, after the performance functions have approached
+their limiting values, i.e., for sufficiently large $t$, one has
+$\mu_i(t)\approx\mu_{i\infty}$. Substituting
+\eqref{eq:small_signal_transform} into the AFC recursion
+\eqref{eq:afc_recursion} gives
+\begin{equation}
+\begin{aligned}
+    u_1
+    &\approx
+    -\frac{k_1}{\mu_{1\infty}}x_1, ~~
+    u_2
+    \approx
+    -\frac{k_2}{\mu_{2\infty}}
+    \left(
+        x_2+\frac{k_1}{\mu_{1\infty}}x_1
+    \right),\\
+    u_{\mathrm{raw}}
+    &\approx
+    -\frac{k_3}{\mu_{3\infty}}
+    \left[
+        x_5+
+        \frac{k_2}{\mu_{2\infty}}
+        \left(
+            x_2+\frac{k_1}{\mu_{1\infty}}x_1
+        \right)
+    \right].
+\end{aligned}
+\label{eq:afc_small_signal_recursion}
+\end{equation}
 
-\begin{proposition}\label{prop:static}
-Near equilibrium and for $t\gg1/\alpha_i$, AFC \eqref{eq:afc} reduces to $u_{\mathrm{raw}}=-K_0x$ with
+Accordingly, the local AFC law can be expressed as a state-feedback
+relation
 \begin{equation}
-K_0=\frac{k_3}{\mu_{3\infty}}\Bigl[\frac{k_1k_2}{\mu_{1\infty}\mu_{2\infty}},\ \frac{k_2}{\mu_{2\infty}},\ 0,\ 0,\ 1,\ 0\Bigr].
-\label{eq:static}
+    u_{\mathrm{raw}}=-K_0x,
+    \label{eq:afc_linear_feedback}
 \end{equation}
-This is an inner pressure loop of gain $k_3/\mu_{3\infty}$ that tracks the reference force
-\begin{equation}
-F^\ast=-\frac{A}{\kappa}\frac{k_2}{\mu_{2\infty}}\Bigl(\frac{k_1}{\mu_{1\infty}}z_s+\dot z_s\Bigr),
-\label{eq:skyhook}
-\end{equation}
-i.e., a skyhook spring $k_{\mathrm{sky}}=\frac{A}{\kappa}\frac{k_1k_2}{\mu_{1\infty}\mu_{2\infty}}$ and a skyhook damper $c_{\mathrm{sky}}=\frac{A}{\kappa}\frac{k_2}{\mu_{2\infty}}$.
+where $K_0=
+    \frac{k_3}{\mu_{3\infty}}
+    \begin{bmatrix}
+    \dfrac{k_1k_2}{\mu_{1\infty}\mu_{2\infty}} &
+    \dfrac{k_2}{\mu_{2\infty}} &
+    0 & 0 & 1 & 0
+    \end{bmatrix}.$
+
+\begin{proposition} \label{prop:static}
+In a neighbourhood of the static equilibrium, and after the performance functions have approached their limiting values, the AFC law \eqref{eq:afc_recursion} is locally approximated by the linear state feedback \eqref{eq:afc_linear_feedback}.
 \end{proposition}
-\begin{IEEEproof}
-Substitute $\varepsilon_i=e_i/\mu_{i\infty}$ in \eqref{eq:afc}: $u_1=-\frac{k_1}{\mu_{1\infty}}x_1$, $u_2=-\frac{k_2}{\mu_{2\infty}}(x_2+\frac{k_1}{\mu_{1\infty}}x_1)$, $u_{\mathrm{raw}}=-\frac{k_3}{\mu_{3\infty}}(x_5-u_2)$. The pressure loop drives $x_5\to u_2$, i.e., $F=AP_L\to Au_2/\kappa$, which is \eqref{eq:skyhook}.
-\end{IEEEproof}
 
-With the gains of Table~\ref{tab:par} the inner loop has gain \SI{2.7}{V} per unit $x_5$, $k_{\mathrm{sky}}=\SI{63.3}{kN/m}$ and $c_{\mathrm{sky}}=\SI{45}{N\,s/m}$. AFC therefore behaves as a stiff skyhook spring with almost no damping. As $|z_s|\to\mu_1$ the barrier makes the spring arbitrarily stiff, which is how the bound is enforced. Two consequences follow. The body-motion behaviour is set by the outer product $k_1k_2/(\mu_1\mu_2)$, while the inner gain $k_3/\mu_3$ only sets how tightly the force is tracked; and the lightly damped spring amplifies acceleration near the body resonance, which is the comfort price discussed in Section~\ref{sec:comfort}.
+\textit{Proof:} For $|\zeta_i|\ll1$, use
+$\operatorname{artanh}(\zeta_i)\approx\zeta_i$ and
+$\mu_i(t)\approx\mu_{i\infty}$. The first channel then gives
+$u_1\approx-k_1x_1/\mu_{1\infty}$. Since $e_2=x_2-u_1$,
+the second channel becomes
+\[
+    u_2\approx
+    -\frac{k_2}{\mu_{2\infty}}
+    \left(
+        x_2+\frac{k_1}{\mu_{1\infty}}x_1
+    \right).
+\]
+Using $e_3=x_5-u_2$ in the third channel yields
+\[
+    u_{\mathrm{raw}}
+    \approx
+    -\frac{k_3}{\mu_{3\infty}}
+    \left[
+        x_5+
+        \frac{k_2}{\mu_{2\infty}}
+        \left(
+            x_2+\frac{k_1}{\mu_{1\infty}}x_1
+        \right)
+    \right],
+\]
+which is precisely \eqref{eq:afc_linear_feedback} with the gain row vector $K_0$. \hfill$\blacksquare$
 
-\section{Sampled-Data Analysis and Inner-Gain Design}\label{sec:sd}
-\subsection{Sampled Closed Loop}
-Linearising \eqref{eq:ms}--\eqref{eq:xv} at the static equilibrium gives $\dot x=A_cx+B_cu+E_cz_r$. Under the ZOH \eqref{eq:zoh} and without saturation, the state at the sampling instants obeys \cite{astrom1997}
+The physical actuator force is related to the scaled pressure
+state by $F=(A/\kappa)x_5$. In the local quasi-steady pressure
+tracking relation, the pressure channel satisfies $x_5\approx u_2$.
+Consequently, the corresponding force command is
 \begin{equation}
-x_{k+1}=\Phi x_k+\Gamma u_k,\quad \Phi=e^{A_cT},\quad \Gamma=\int_0^Te^{A_cs}\,\mathrm ds\,B_c,
-\label{eq:zohmodel}
+    F^{\ast}
+    =
+    -\frac{Ak_2}{\kappa\mu_{2\infty}}
+    \left(
+        \dot z_s+
+        \frac{k_1}{\mu_{1\infty}}z_s
+    \right).
+    \label{eq:equivalent_force_law}
 \end{equation}
-and the small-signal loop $u_k=-K x_k$ is exponentially stable if and only if the spectral radius
+This expression has the structure of a skyhook spring-damper
+feedback law,
 \begin{equation}
-\rho(K)=\max_j\bigl|\lambda_j(\Phi-\Gamma K)\bigr|
-\label{eq:rho}
+    F^{\ast}=-k_{\mathrm{sky}}z_s-c_{\mathrm{sky}}\dot z_s,
+    \label{eq:skyhook_force}
 \end{equation}
-is below one. A continuous-time stability proof does not imply $\rho<1$: the ZOH adds roughly half a sample of delay, which a high-gain loop around a lightly damped mode cannot tolerate \cite{astrom1997,nesic2004}.
+with the equivalent coefficients
+\begin{equation}
+    k_{\mathrm{sky}}
+    =
+    \frac{Ak_1k_2}
+    {\kappa\mu_{1\infty}\mu_{2\infty}},
+    \qquad
+    c_{\mathrm{sky}}
+    =
+    \frac{Ak_2}
+    {\kappa\mu_{2\infty}}.
+    \label{eq:skyhook_coefficients}
+\end{equation}
+
+This interpretation is a local, quasi-steady description of the outer AFC force command; it is not an exact representation of the complete electro-hydraulic closed-loop dynamics. In particular, the pressure and valve dynamics remain present and determine how closely the physical actuator force follows $F^{\ast}$. The resulting interaction becomes important under digital implementation, since the zero-order hold and the hydraulic dynamics jointly affect the closed-loop poles. This issue is examined through an exact sampled-data model in the next section.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Proposed Sampled-data and Saturation-aware AFC Framework }\label{sec:sd}
+
+\subsection{Exact Sampled-Data Closed-Loop Model}
+\label{subsec:zoh_model}
+
+Linearizing the quarter-car and electro-hydraulic dynamics
+\eqref{eq:ms}--\eqref{eq:mu} about the static equilibrium gives $\dot{x}(t)
+    =     A_c x(t)+B_c u(t)+E_c z_r(t),$
+where $A_c$, $B_c$, and $E_c$ denote the continuous-time
+state, control-input, and road-disturbance matrices,
+respectively. 
+
+In this section, the local AFC feedback
+\eqref{eq:afc_linear_feedback} is considered, with the control command held constant over each sampling interval. In the absence of saturation, the ZOH implementation is
+\begin{equation}
+    u(t)=u_k=-K_\sigma x(t_k),
+    \qquad
+    t\in[t_k,t_{k+1}),
+    \label{eq:zoh_linear_control}
+\end{equation}
+where $t_k=kT$ and $T$ is the sampling period. The corresponding exact discrete-time state equation at the sampling instants is \cite{astrom1997}
+\begin{equation}
+x_{k+1}
+=
+\Phi x_k+\Gamma u_k+E_d z_{r,k},
+\label{eq:discrete_plant}
+\end{equation}
+where, for a road input held constant over the sampling interval,
+\begin{equation}
+\begin{aligned}
+\Phi = e^{A_cT},~
+\Gamma = \int_0^T e^{A_cs}B_c\,ds,~
+E_d = \int_0^T e^{A_cs}E_c\,ds.
+\end{aligned}
+\label{eq:zoh_matrices}
+\end{equation}
+Here, $x_k=x(t_k)$ and $z_{r,k}=z_r(t_k)$. For the homogeneous
+closed-loop stability analysis, the road disturbance is set to
+zero. Substitution of \eqref{eq:zoh_linear_control} into
+\eqref{eq:discrete_plant} yields
+\begin{equation}
+x_{k+1}
+=
+A_d(\sigma)x_k,
+\qquad
+A_d(\sigma)=\Phi-\Gamma K_\sigma.
+\label{eq:sampled_closed_loop}
+\end{equation}
+The spectral radius of the sampled closed-loop matrix is defined
+as
+\begin{equation}
+    \rho_{\mathrm{cl}}(\sigma)
+    =
+    \rho\big(A_d(\sigma)\big)
+    =
+    \max_j
+    \left|
+    \lambda_j\big(A_d(\sigma)\big)
+    \right|.
+    \label{eq:spectral_radius}
+\end{equation}
+The nominal sampled-data system is locally exponentially stable if and only if  $    \rho_{\mathrm{cl}}(\sigma)<1.$
+% \begin{equation}
+%     \rho_{\mathrm{cl}}(\sigma)<1.
+%     \label{eq:discrete_stability_condition}
+% \end{equation}
+This condition is specific to the linearized sampled-data model. It does not, by itself, establish stability of the complete nonlinear system under actuator saturation or parameter uncertainty \cite{astrom1997,nesic2004}.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \subsection{The Instability Mechanism}
-The continuous linearised AFC loop on the benchmark plant is stable, with slowest poles $-1.71\pm15.7j$. Its \SI{50}{Hz} implementation is not: $\rho(K_0)=1.21$ (Fig.~\ref{fig:stab}). The unstable pair belongs to a hydraulic mode near \SI{88}{Hz} with damping ratio about 0.025, created by the oil compliance in \eqref{eq:pl} together with the masses. The pressure feedback of gain $k_3/\mu_{3\infty}$ acts on this mode with a delay of the order of $T/2=\SI{10}{ms}$, almost a full period of the mode, and pumps energy into it. A longer lag $\tau$ reduces the loop bandwidth but never enough: $\rho=2.94$ for $\tau=\SI{3}{ms}$ and $\rho=1.004$ for $\tau=\SI{100}{ms}$. In the nonlinear loop the instability saturates into a bounded oscillation of \SI{0.13}{mm} at about \SI{12}{Hz} on a flat road, with a \SI{2.5}{V} RMS command. This is consistent with Lemma~\ref{lem:ppc}, which promises boundedness, but it wastes actuator energy and excites the structure.
 
-\begin{figure*}[t]
+The continuous-time linearised AFC loop is stable on the benchmark
+plant, with dominant poles at $-1.71\pm 15.7j$. However, its
+\SI{50}{Hz} zero-order-hold implementation is unstable, with
+spectral radius $\rho(K_0)=1.21$ (Fig.~\ref{fig:stab}).
+The unstable eigenvalue pair is associated with a lightly damped
+hydraulic mode near \SI{88}{Hz}, whose damping ratio is approximately
+$0.025$. This mode arises from the interaction between the oil
+compressibility in \eqref{eq:pl} and the mechanical masses. The
+high-gain pressure-feedback path, with gain $k_3/\mu_{3\infty}$,
+acts on this mode in the presence of the sampling-induced delay,
+which is approximately $T/2=\SI{10}{ms}$ under the zero-order hold.
+Since this delay is comparable to the mode's oscillation period,
+it introduces sufficient phase lag to reduce the effective damping
+and destabilise the sampled-data loop. Increasing the valve lag
+$\tau$ does not recover stability over the examined range: the
+spectral radius decreases from $2.94$ at $\tau=\SI{3}{ms}$ to
+$1.004$ at $\tau=\SI{100}{ms}$, but remains at or above unity.
+In the nonlinear simulation on a flat road, this instability
+manifests as a bounded oscillation with an amplitude of approximately
+\SI{0.13}{mm} at around \SI{12}{Hz}, accompanied by an RMS voltage
+command of \SI{2.5}{V}. Thus, although the nonlinear response remains
+bounded in this simulation, the persistent oscillation indicates
+poor damping and unnecessary actuator activity. This behaviour
+should not be interpreted as a consequence of
+Lemma~\ref{lem:ppc}, whose boundedness result applies to the
+ideal continuous-time, unsaturated closed loop rather than to the
+sampled-data implementation considered here.
+
+\begin{figure*}[h!]
 \centering\includegraphics[width=0.86\textwidth]{fig_stability}
-\caption{Sampled-data stability of AFC on the benchmark plant. (a) Spectral radius $\rho$ of the \SI{50}{Hz} loop against the valve/sensing lag $\tau$ for AFC and AFC-SD; the loop is stable only if $\rho<1$. (b) Closed-loop eigenvalues of AFC and AFC-SD for the identified lag $\tau=\SI{33}{ms}$ against the unit circle.}
+\caption{ Sampled-data stability comparison of AFC and AFC-SD: (a) spectral radius versus valve lag at \SI{50}{Hz}; (b) closed-loop eigenvalues for the identified lag of \SI{33}{ms}, with the unit circle indicating the stability boundary.
+}
 \label{fig:stab}
 \end{figure*}
 
-The finding does not hinge on the identified values of $K_v$ and $\tau$. Fig.~\ref{fig:ident} repeats the identification of Section~\ref{sec:setup} on a $13\times13$ logarithmic grid, $K_v\in[1,12]\times10^{-4}$\,m/V and $\tau\in[3,120]$\,ms. Every cell whose fit error is within 0.075 of the reported indices, a valley spanning a factor 4.6 in $\tau$, has $\rho$ between 1.002 and 1.36. The lag is thus poorly identifiable from closed-loop indices, but every plant consistent with them yields an unstable \SI{50}{Hz} AFC loop.
+The instability is not restricted to the nominally identified values
+of $K_v$ and $\tau$. To examine its sensitivity to parameter
+uncertainty, the identification procedure in
+Section~\ref{sec:setup} is repeated over a $13\times13$
+logarithmically spaced grid, with
+$K_v\in[1,12]\times10^{-4}$\,m/V and
+$\tau\in[3,120]$\,ms (Fig.~\ref{fig:ident}).
+Among the grid points satisfying the fit-error criterion
+$J\leq 0.075$, the admissible parameter combinations form a
+valley spanning a factor of approximately $4.6$ in $\tau$.
+Despite this variation in the fitted valve parameters, the
+corresponding spectral radii lie between $1.002$ and $1.36$.
+Thus, all grid points that satisfy the adopted identification
+criterion yield an unstable \SI{50}{Hz} linearised AFC loop.
+These results indicate that the valve lag is poorly identifiable from the reported closed-loop indices and, more importantly, that the sampled-data instability persists across the examined set of parameter combinations.
 
-\begin{figure*}[t]
+\begin{figure*}[h!]
 \centering\includegraphics[width=0.86\textwidth]{fig_ident}
-\caption{Identifiability of the valve gain $K_v$ and lag $\tau$ from the reported experimental indices. (a) Fit error $J$; the contour encloses all cells with $J\le0.075$ and the star marks the identified point. (b) Spectral radius $\rho$ of the \SI{50}{Hz} AFC loop on the same grid; the red line is $\rho=1$. The whole good-fit valley lies on the unstable side.}
+\caption{ Valve-parameter identifiability and sampled-data stability: (a) fit error $J$, with the $J\leq0.075$ region and identified point marked; (b) corresponding AFC spectral radius $\rho$, showing that the entire good-fit region is unstable at \SI{50}{Hz}.
+}
 \label{fig:ident}
 \end{figure*}
 
-\subsection{Inner-Gain Design (AFC-SD)}
-Proposition~\ref{prop:static} separates the outer skyhook law, which depends on $k_1k_2/(\mu_1\mu_2)$, from the inner loop gain $k_3/\mu_3$ in which the instability lives. We therefore scale only the inner gain,
-\begin{equation}
-k_3\ \to\ \sigma k_3,\qquad \sigma\in(0,1],
-\label{eq:sigma}
-\end{equation}
-and select $\sigma$ with Algorithm~\ref{alg:design}. The comfort index $G(\sigma)$ is the mean magnitude of the road-to-body-acceleration response over 4--8\,Hz.
+\begin{figure*}[h!]
+\centering\includegraphics[width=\textwidth]{fig_sd}
+\caption{
+Inner-gain design and performance: (a) spectral radius versus gain scale $\sigma$; (b) stability--comfort trade-off across the 4--8\,Hz band, highlighting AFC ($\sigma=1$) and AFC-SD ($\sigma=0.25$); (c) flat-road response from a \SI{1}{mm} initial offset, showing persistent AFC oscillations and decay under AFC-SD.
+}
+\label{fig:sd}
+\end{figure*}
 
-\begin{algorithm}[t]
+\begin{algorithm}[h!]
 \caption{Inner-Gain Design for Sampled-Data Stability}
 \label{alg:design}
 \begin{algorithmic}[1]
 \Require linearised plant $(A_c,B_c,E_c)$, period $T$, gains $k_i$, envelopes $\mu_{i\infty}$, grid $\Sigma\subset(0,1]$, margin $\bar\rho<1$, vertex plants $\mathcal V$
 \Ensure inner-gain scale $\sigma^\ast$
-\State $\Phi\gets e^{A_cT}$, $\Gamma\gets\int_0^Te^{A_cs}\mathrm ds\,B_c$ \Comment{ZOH model \eqref{eq:zohmodel}}
+\State $\Phi\gets e^{A_cT}$, $\Gamma\gets\int_0^Te^{A_cs}\mathrm ds\,B_c$
 \For{$\sigma\in\Sigma$}
-  \State $K_\sigma\gets K_0$ of \eqref{eq:static} with $k_3\to\sigma k_3$
-  \State $\rho(\sigma)\gets\max_j|\lambda_j(\Phi-\Gamma K_\sigma)|$ \Comment{also on each plant in $\mathcal V$}
+  \State $K_\sigma\gets K_0$  with $k_3\to\sigma k_3$
+  \State $\rho(\sigma)\gets\max_j|\lambda_j(\Phi-\Gamma K_\sigma)|$ 
   \State $G(\sigma)\gets$ mean of $|H_{\ddot z_s z_r}(\mathrm j2\pi f)|$ over $f\in[4,8]$\,Hz
 \EndFor
 \State $\sigma^\ast\gets\arg\min_{\sigma\in\Sigma}G(\sigma)$ subject to $\rho(\sigma)\le\bar\rho$ on the nominal plant and $\rho(\sigma)<1$ on most plants in $\mathcal V$
 \end{algorithmic}
 \end{algorithm}
 
-Fig.~\ref{fig:sd}(a) shows $\rho$ against $\sigma$. The loop is stable for $\sigma\lesssim0.45$, with a minimum $\rho=0.895$ near $\sigma=0.15$. Fig.~\ref{fig:sd}(b) shows the price: the 4--8\,Hz acceleration gain falls only as $\sigma$ is raised towards instability, so stability and comfort trade off through this single parameter. With $\bar\rho=0.94$ we adopt $\sigma^\ast=0.25$, which gives $\rho=0.936$. On the nine vertex plants $K_v\in\{0.5,1,2\}\times$ and $\tau\in\{0.5,1,2\}\times$ the nominal values, AFC-SD is stable on seven (AFC on one); it loses stability only for the doubled valve gain with nominal or halved lag ($\rho=1.013$ and 1.25). On a flat road with a \SI{1}{mm} initial offset, AFC settles into the limit cycle while AFC-SD decays to zero (Fig.~\ref{fig:sd}(c)).
+\subsection{Inner-Gain Design (AFC-SD)}
+Proposition~\ref{prop:static} shows that the quasi-steady
+skyhook-equivalent action is determined by the outer-loop gain combination $k_1k_2/(\mu_{1\infty}\mu_{2\infty})$, whereas the sampled-data instability is associated with the high-gain inner pressure-feedback path $k_3/\mu_{3\infty}$. Accordingly, we retain the outer-loop gains and scale only the inner-loop gain as \begin{equation}
+    k_3\ \mapsto\ \sigma k_3,\qquad \sigma\in(0,1].
+    \label{eq:sigma}
+\end{equation}
+The scaling factor $\sigma$ is selected using
+Algorithm~\ref{alg:design}, which balances nominal sampled-data stability against the frequency-domain comfort index $G(\sigma)$. Specifically, $G(\sigma)$ is defined as the average magnitude of the road-to-body-acceleration frequency response over the 4--8\,Hz band.
 
-\begin{figure*}[t]
-\centering\includegraphics[width=\textwidth]{fig_sd}
-\caption{Inner-gain design. (a) Spectral radius of the \SI{50}{Hz} loop against the inner-gain scale $\sigma$. (b) Stability--comfort trade-off: mean 4--8\,Hz acceleration gain (continuous linearisation) against $\rho$ as $\sigma$ varies; the circle is AFC ($\sigma=1$) and the square is AFC-SD ($\sigma=0.25$). (c) Flat road with a \SI{1}{mm} initial offset: AFC sustains a limit cycle, AFC-SD decays.}
-\label{fig:sd}
-\end{figure*}
+Fig.~\ref{fig:sd}(a) shows the variation of the closed-loop spectral radius $\rho$ with the inner-loop scaling factor $\sigma$. The nominal sampled-data system is stable for
+$\sigma\lesssim0.45$, with the minimum spectral radius
+$\rho=0.895$ occurring near $\sigma=0.15$. As shown in Fig.~\ref{fig:sd}(b), reducing $\sigma$ improves
+stability but increases the 4--8\,Hz acceleration gain,
+revealing a trade-off between nominal stability and ride comfort. For the prescribed stability margin $\bar{\rho}=0.94$, we select $\sigma^\ast=0.25$, which yields $\rho=0.936$.
+
+The sensitivity of this selection to valve-parameter variations is further examined using nine vertex plants defined by $K_v\in\{0.5,1,2\}K_{v,\mathrm{nom}}$ and
+$\tau\in\{0.5,1,2\}\tau_{\mathrm{nom}}$.
+The resulting AFC-SD closed loop is stable at seven of the nine vertices, compared with only one vertex for the unscaled AFC controller. The two unstable AFC-SD cases occur at twice the nominal valve gain, with nominal and halved valve lag, yielding $\rho=1.013$ and $1.25$, respectively.
+This finite-vertex assessment indicates improved, but not
+uniform, stability robustness to valve-parameter variations.
+Finally, Fig.~\ref{fig:sd}(c) compares the flat-road responses from a \SI{1}{mm} initial offset. Whereas the conventional AFC response develops a persistent limit-cycle oscillation, the AFC-SD response decays to zero, demonstrating the effectiveness of the inner-loop gain scaling in suppressing the nominal sampled-data oscillation.
+
+
 
 \section{Saturation-Aware Envelope Relaxation}\label{sec:aw}
 \subsection{Barrier Windup}
-On a large transient the valve cannot deliver what the barrier demands. With the gains of Table~\ref{tab:par}, the valve leaves its linear range as soon as $|\zeta_3|>\tanh(V_{\max}/k_3)=0.023$. Once saturated, the error keeps approaching its envelope, $\varepsilon_i$ and hence $|u_{\mathrm{raw}}|$ grow without limit, and the clipped command switches from rail to rail. This is the prescribed-performance analogue of integrator windup: the controller's internal demand detaches from what the actuator can do. On the \SI{50}{mm} bump, AFC saturates in 59\% of samples, its unclipped normalised error reaches $|\zeta_1|=2.5$, the body rings at $\pm\SI{45}{mm}$ outside the envelope, and the tyre-load ratio reaches $\eta=1.77$, i.e., the wheel leaves the road (Fig.~\ref{fig:bump}).
 
-\subsection{Relaxation Law (AFC-AW)}
-Classical anti-windup acts on controller states only while the input saturates \cite{tarbouriech2009,galeani2009,zaccarian2011}. AFC has no integrating states; its memory is the performance envelope. We therefore let all envelopes widen while the valve is saturated:
-\begin{equation}
-\begin{aligned}
-\tilde\mu_i&=\mu_i(t)\,(1+\lambda),\qquad \zeta_i=e_i/\tilde\mu_i,\\
-\dot\lambda&=-\ell\lambda+\gamma_\lambda\frac{\bigl(|u_{\mathrm{raw}}|-V_{\max}\bigr)^+}{V_{\max}},\qquad\lambda(0)=0,
-\end{aligned}
-\label{eq:aw}
-\end{equation}
-with $(\cdot)^+=\max\{\cdot,0\}$, decay rate $\ell>0$ and gain $\gamma_\lambda>0$. The recursion \eqref{eq:afc} is unchanged. The relaxation $\lambda$ grows while the demand exceeds the rail and decays at rate $\ell$ afterwards, so the envelope returns to its nominal shape once the actuator can again follow the controller.
+During large transients, the voltage constraint can prevent the servo valve from delivering the control action demanded by the prescribed-performance controller. For the gains in
+Table~\ref{tab:par}, the unsaturated command reaches the voltage limit when
+\[
+    |\zeta_3|=\tanh\left(\frac{V_{\max}}{k_3}\right)
+    \approx 0.023.
+\]
+Consequently, when $|\zeta_3|$ exceeds this threshold, the
+requested valve voltage cannot be fully applied. The resulting mismatch between the raw control demand and the saturated actuator input can drive the transformed errors $\varepsilon_i$ and the magnitude of $u_{\mathrm{raw}}$ to large values as the tracking errors approach their prescribed-performance boundaries. The
+clipped voltage may consequently exhibit repeated switching
+between its saturation limits. This behaviour is analogous to
+actuator windup: the controller's internal demand continues to increase even though the actuator can no longer provide the corresponding control effort.
 
-\subsection{Properties}
-\begin{theorem}\label{thm:aw}
-Consider the continuous-time closed loop of \eqref{eq:ms}--\eqref{eq:xv} under AFC \eqref{eq:afc} with relaxation \eqref{eq:aw} and $y=1+\lambda$.
-\begin{enumerate}
-\item \emph{Consistency.} $\lambda(t)\ge0$. On any interval that starts with $\lambda=0$ and on which $|u_{\mathrm{raw}}|\le V_{\max}$, $\lambda\equiv0$, so the trajectory coincides with that of AFC and Lemma~\ref{lem:ppc} holds unchanged.
-\item \emph{Reduced demand per channel.} For any fixed $e_i$, $|\varepsilon_i|$ under \eqref{eq:aw} is at most $|\varepsilon_i|$ under AFC, and it is finite for every $|e_i|<\mu_iy$.
-\item \emph{Static feasibility.} For any frozen $e_3$ the equilibrium relation $\lambda=\frac{\gamma_\lambda}{\ell}\bigl(\frac{k_3}{V_{\max}}\artanh\frac{|e_3|}{\mu_3(1+\lambda)}-1\bigr)^+$ has a unique solution $\lambda^\star(e_3)$, and $\lambda^\star>\max\{0,|e_3|/\mu_3-1\}$ whenever $|e_3|\ge\mu_3$; hence $|\zeta_3^\star|<1$ for every $e_3$.
-\item \emph{Containment of the actuator channel.} If on the maximal solution interval $[0,t_f)$ one has $|e_3|\le\bar E$ and $|\dot e_3|\le D$, then there exist $g_{\min}>0$ and $\bar\lambda<\infty$, computable from $\bar E$, $D$ and the design constants, such that $\tilde\mu_3-|e_3|\ge g_{\min}$ and $\lambda\le\bar\lambda$ on $[0,t_f)$. Consequently $|\zeta_3|\le\tanh\bar\varepsilon_3<1$ with $\bar\varepsilon_3=\tfrac12\ln\bigl(2\mu_{30}(1+\bar\lambda)/g_{\min}\bigr)$.
-\end{enumerate}
-\end{theorem}
-The proof is given in the Appendix. Part~4 replaces the unsaturated-input assumption (A2) by a bound on the error rate of the same kind as (A3).
+The effect is evident in the \SI{50}{mm} bump response shown in Fig.~\ref{fig:bump}. The conventional AFC controller is saturated at 59\% of the sampling instants, while the maximum magnitude of the normalized error $|\zeta_1|$ reaches 2.5. The sprung-mass displacement exhibits oscillations of approximately
+$\pm\SI{45}{mm}$, substantially exceeding the prescribed
+performance envelope. In addition, the peak dynamic tyre-load
+ratio reaches $\eta=1.77$. This value indicates a large dynamic tyre-load variation; however, since the adopted linear tyre model does not include unilateral contact dynamics, it does not by itself establish wheel lift-off. These results illustrate how actuator saturation can compromise prescribed-performance containment and degrade suspension behaviour under large road disturbances.
 
-\begin{remark}
-Part~2 is stated per channel because the cascade couples the channels: widening $\mu_1$ lowers $u_1$, which changes $e_2$ and $e_3$, so the total command $|u_{\mathrm{raw}}|$ is not monotone in $\lambda$. The theorem does not claim that the nominal envelope is respected, only $|e_i|<\mu_i(1+\lambda)$; it trades the bound for feasibility while the actuator is saturated and restores it at rate $\ell$ afterwards. This is a graceful-degradation guarantee, in the spirit of funnel control under saturation \cite{hopfe2010}, but without requiring a saturation level large enough for the nominal funnel.
-\end{remark}
 
-\subsection{Sampled-Data Projection (AFC-AW-P)}
-Theorem~\ref{thm:aw} is a continuous-time statement. At \SI{50}{Hz} a large disturbance can push an error across its envelope between two updates of $\lambda$; on an ISO class-C road and on a \SI{120}{mm} bump the relaxed $|\zeta_i|$ of AFC-AW reached 1.3--2.6 at isolated samples, with $\lambda$ jumping to 41. We therefore project the relaxation at every sampling instant, before the command is computed:
-\begin{equation}
-\lambda\leftarrow\max\Bigl\{\lambda,\ (1+\lambda)\frac{\max_i|\zeta_i|}{\zeta_{\max}}-1\Bigr\},
-\label{eq:proj}
-\end{equation}
-repeated until $\max_i|\zeta_i|\le\zeta_{\max}$, at most $N_{\mathrm{p}}=40$ times. Algorithm~\ref{alg:sample} gives the complete sample.
-
-\begin{proposition}\label{prop:proj}
-At every sampling instant at which the projection loop of Algorithm~\ref{alg:sample} exits through its test, $\max_i|\zeta_i(t_k)|\le\zeta_{\max}$, every $|\varepsilon_i(t_k)|\le\artanh\zeta_{\max}$ and $|u_{\mathrm{raw}}(t_k)|\le\sigma k_3\artanh\zeta_{\max}$. If $\max_i|\zeta_i(t_k)|\le\zeta_{\max}$ holds before projection, the sample coincides with AFC-AW.
-\end{proposition}
-\begin{IEEEproof}
-The first claim is the exit test; the bounds on $\varepsilon_i$ and $u_{\mathrm{raw}}=-\sigma k_3\varepsilon_3$ follow from monotonicity of $\artanh$. If the test holds initially, \eqref{eq:proj} is never applied.
-\end{IEEEproof}
-
-Channel~1 is satisfied after one update, because $e_1=x_1$ does not depend on $\lambda$. Channels 2 and 3 depend on $\lambda$ through $u_1$ and $u_2$, which is why the update is iterated. We have not proved that the loop terminates; in all simulations reported here it exited through its test at every sample, with at most a few iterations.
-
-\begin{algorithm}[t]
-\caption{One Sample of the Proposed Controller (AFC-SD-AW-P)}
-\label{alg:sample}
-\begin{algorithmic}[1]
-\Require measurements $z_s,\dot z_s,x_5$ at $t_k$; relaxation $\lambda_{k}$
-\Ensure valve command $u_k$; relaxation $\lambda_{k+1}$
-\State $\lambda\gets\lambda_k$
-\For{$n=1,\dots,N_{\mathrm p}$} \Comment{projection \eqref{eq:proj}}
-  \State $\tilde\mu_i\gets\mu_i(t_k)(1+\lambda)$, $i=1,2,3$
-  \State evaluate \eqref{eq:afc} with $\zeta_i=e_i/\tilde\mu_i$ and $\sigma k_3$
-  \State $m\gets\max_i|\zeta_i|$
-  \If{$m\le\zeta_{\max}$} \textbf{break} \EndIf
-  \State $\lambda\gets(1+\lambda)\,m/\zeta_{\max}-1$
-\EndFor
-\State $u_{\mathrm{raw}}\gets-\sigma k_3\,\artanh\zeta_3$;\quad $u_k\gets\sat_{V_{\max}}(u_{\mathrm{raw}})$ \Comment{hold by ZOH}
-\State $\lambda_{k+1}\gets\max\bigl\{0,\ \lambda+T\bigl(-\ell\lambda+\gamma_\lambda(|u_{\mathrm{raw}}|-V_{\max})^+/V_{\max}\bigr)\bigr\}$
-\end{algorithmic}
-\end{algorithm}
-
-\subsection{Controller Architecture}
-Fig.~\ref{fig:arch} assembles the proposed controller. The nominal AFC path (teal) is unchanged; AFC-SD changes one gain offline (orange); the relaxation state and the projection (violet) act only when the valve saturates or an error approaches its envelope. With $\sigma=1$, $\lambda\equiv0$ and an inactive projection, the controller is exactly AFC, so every property of the nominal design is retained where its assumptions hold.
-
-\begin{figure*}[t]
+\begin{figure*}[h!]
 \centering
 \begin{tikzpicture}[>=Stealth,line width=0.6pt,
   base/.style={draw,rounded corners=2pt,fill=teal!9,text width=2.45cm,minimum height=1.05cm,align=center,font=\scriptsize,inner sep=2pt},
@@ -384,11 +644,11 @@ Fig.~\ref{fig:arch} assembles the proposed controller. The nominal AFC path (tea
   pl/.style={base,fill=gray!10,text width=2.3cm},
   lab/.style={font=\scriptsize,inner sep=1.5pt}]
   % controller row
-  \node[base] (env) at (0,0) {envelopes\\ $\mu_i(t)$, eq.~\eqref{eq:ppf}};
+  \node[base] (env) at (0,0) {envelopes\\ $\mu_i(t)$, eq.~\eqref{eq:performance_function}};
   \node[prop] (rel) at (3.05,0) {relaxation\\ $\tilde\mu_i=\mu_i(1{+}\lambda)$};
   \node[prop] (prj) at (6.1,0) {projection \eqref{eq:proj}\\ $\max_i|\zeta_i|\le\zeta_{\max}$};
   \node[base] (ppf) at (9.15,0) {PPF transforms\\ $\varepsilon_i=\artanh(e_i/\tilde\mu_i)$};
-  \node[base] (cas) at (12.2,0) {cascade \eqref{eq:afc}\\ $u_1,u_2$, $u_{\rm raw}{=}{-}\sigma k_3\varepsilon_3$};
+  \node[base] (cas) at (12.2,0) {cascade \eqref{eq:afc_recursion}\\ $u_1,u_2$, $u_{\rm raw}{=}{-}\sigma k_3\varepsilon_3$};
   \node[base,text width=1.3cm] (sat) at (14.95,0) {$\sat_{V_{\max}}$\\ + ZOH};
   \node[prop,text width=4.6cm] (lam) at (4.55,-1.75) {relaxation state \eqref{eq:aw}\\ $\dot\lambda=-\ell\lambda+\gamma_\lambda\,(|u_{\rm raw}|-V_{\max})^+/V_{\max}$};
   \node[sd,text width=3.0cm] (des) at (12.2,1.75) {offline design (Alg.~\ref{alg:design})\\ $\sigma^\ast$ from $\rho(\Phi-\Gamma K_\sigma)\le\bar\rho$};
@@ -428,14 +688,213 @@ Fig.~\ref{fig:arch} assembles the proposed controller. The nominal AFC path (tea
   \node[prop,text width=0.25cm,minimum height=0.25cm,inner sep=0] (l3) at (4.4,-5.05) {};
   \node[lab,right=1pt of l3] {AFC-AW / AFC-AW-P (online)};
 \end{tikzpicture}
-\caption{Architecture of the proposed saturation-aware sampled-data controller. The nominal AFC path is kept; the offline inner-gain design removes the sampled-data instability, and the relaxation state and per-sample projection keep the barrier finite under saturation. With $\sigma=1$, $\lambda\equiv0$ and an inactive projection the controller reduces to AFC.}
+\caption{ Architecture of the proposed saturation-aware sampled-data AFC controller, combining offline inner-gain scaling, dynamic envelope relaxation, and per-sample projection; nominal AFC is recovered when $\sigma=1$, $\lambda\equiv0$, and the projection remains inactive.
+}
 \label{fig:arch}
 \end{figure*}
 
-\subsection{Computational Cost}
-The additions cost one Euler step and, when active, a few multiplications per projection iteration. We ported the laws to C and counted instructions per call on a Cortex-M4 under QEMU (Table~\ref{tab:time}). The AFC law costs about twice a backstepping law with a full model because of three exponential and three logarithm evaluations; advancing the envelopes recursively removes the exponentials and brings it to 429 instructions with a floating-point unit, a few microseconds at typical microcontroller clock rates and negligible against a \SI{20}{ms} period.
+\begin{figure*}[h!]
+\centering\includegraphics[width=\textwidth]{fig_fixed_bump}
+\caption{ \SI{50}{mm} bump response at \SI{20}{km/h}: (a) body displacement, showing envelope violation and sustained oscillations under AFC versus settling under the proposed designs; (b) valve command, showing rail-to-rail switching under AFC and unsaturated operation with AFC-AW-P and AFC-SD-AW-P.
+}
+\label{fig:bump}
+\end{figure*}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{AFC Anti-Windup (AFC-AW)}
+Unlike conventional anti-windup schemes, which modify controller states during actuator saturation
+\cite{tarbouriech2009,galeani2009,zaccarian2011}, the proposed mechanism adapts the prescribed-performance envelopes, since AFC has no integral states. Specifically, a nonnegative relaxation state $\lambda$ uniformly scales all envelopes according to
+\begin{equation}
+\begin{aligned}
+    \tilde{\mu}_i(t)&=\mu_i(t)(1+\lambda),~~
+    \zeta_i=\frac{e_i}{\tilde{\mu}_i(t)},\\
+    \dot{\lambda}
+    &=-\ell\lambda+
+    \gamma_\lambda
+    \frac{\bigl(|u_{\mathrm{raw}}|-V_{\max}\bigr)^+}{V_{\max}},
+    \qquad \lambda(0)=0,
+\end{aligned}
+\label{eq:aw}
+\end{equation}
+where $(\cdot)^+=\max\{\cdot,0\}$,
+$\ell>0$ is the relaxation decay rate, and
+$\gamma_\lambda>0$ determines the saturation-driven adaptation
+rate. Thus, $\lambda$ increases when the raw voltage demand
+exceeds the actuator limit and decays exponentially when the
+demand returns within the admissible range. Consequently, the
+relaxed envelopes gradually approach their nominal values after saturation ceases.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Analytical Properties of the Relaxation Mechanism}
 
-\begin{table}[t]
+\begin{theorem}\label{thm:aw}
+Consider the continuous-time closed loop of
+\eqref{eq:ms}--\eqref{eq:xv} under the AFC recursion
+\eqref{eq:afc_recursion} and the envelope-relaxation law
+\eqref{eq:aw}. Define $y=1+\lambda$. Then the following
+properties hold:
+\begin{enumerate}
+    \item 
+    The relaxation state satisfies $\lambda(t)\geq0$.
+    Moreover, if $\lambda(t_0)=0$ and
+    $|u_{\mathrm{raw}}(t)|\leq V_{\max}$ throughout an interval
+    $[t_0,t_1]$, then $\lambda(t)=0$ on this interval.
+    Consequently, the relaxed envelopes coincide with the
+    nominal envelopes, and the closed-loop dynamics reduce
+    to those of the nominal AFC. Hence, Lemma~\ref{lem:ppc}
+    applies whenever its assumptions hold.
+
+    \item     For any fixed error $e_i$ and positive nominal envelope     $\mu_i(t)$, the relaxed transformation satisfies 
+       $ |\varepsilon_i^{\mathrm{rel}}|
+        \leq |\varepsilon_i^{\mathrm{AFC}}|$
+    
+    whenever the nominal transformation is defined.
+    Furthermore, $\varepsilon_i^{\mathrm{rel}}$ remains finite     whenever $|e_i|<\mu_i(t)(1+\lambda)$.
+
+    \item      For any frozen value of $e_3$, the equilibrium relaxation     state is the unique nonnegative solution of
+     $   \lambda=
+    \frac{\gamma_\lambda}{\ell}
+    \left[
+    \frac{k_3}{V_{\max}}
+    \operatorname{artanh}
+    \left(\frac{|e_3|}{\mu_3(1+\lambda)}\right)
+    -1
+    \right]^+.$  
+    In particular, if $|e_3|\geq\mu_3$, this equilibrium
+    satisfies  $ \lambda^\star>
+        \frac{|e_3|}{\mu_3}-1,$
+    and therefore
+    $|\zeta_3^\star|<1$.
+
+    \item      Suppose that, on the maximal solution interval
+    $[0,t_f)$, the actuator-channel error satisfies
+            $|e_3(t)|\leq\bar E,\qquad
+        |\dot e_3(t)|\leq D.$
+     Then there exist computable constants
+    $g_{\min}>0$ and $\bar\lambda<\infty$, depending on
+    $\bar E$, $D$, and the design parameters, such that
+         $\tilde{\mu}_3(t)-|e_3(t)|\geq g_{\min},
+        \qquad
+        0\leq\lambda(t)\leq\bar\lambda$ 
+    for all $t\in[0,t_f)$. Consequently,
+       $ |\zeta_3(t)|\leq 1-\delta<1,
+        \qquad
+        |\varepsilon_3(t)|
+        \leq\operatorname{artanh}(1-\delta),$
+      where
+       $ \delta=
+        \frac{g_{\min}}{\mu_{30}(1+\bar\lambda)}
+        \in(0,1].$
+\end{enumerate}
+\end{theorem}
+
+The proof is provided in the Appendix.
+
+\begin{remark}
+The reduced-demand property in Part~2 is channel-wise and
+holds for fixed tracking errors. It does not imply that the
+overall raw control demand decreases monotonically with
+$\lambda$, because the recursive AFC structure couples the
+channels: relaxing one envelope changes the corresponding
+virtual control and, consequently, the errors in subsequent
+channels. Furthermore, the theorem guarantees containment
+within the relaxed envelopes,
+$|e_i|<\mu_i(1+\lambda)$, rather than the nominal envelopes.
+After saturation ceases, $\lambda$ decays exponentially at
+rate $\ell$; hence, the nominal envelopes are recovered
+asymptotically rather than instantaneously. The resulting
+mechanism provides a graceful relaxation of prescribed
+performance under actuator constraints, without requiring
+the actuator to satisfy the nominal unsaturated-input
+condition used in conventional prescribed-performance
+analysis.
+\end{remark}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Sampled-Data Projection (AFC-AW-P)}
+
+Theorem~\ref{thm:aw} establishes continuous-time properties but
+does not guarantee envelope containment between sampled updates.
+Indeed, at \SI{50}{Hz}, the relaxed normalized errors under
+AFC-AW reached 1.3--2.6 at isolated sampling instants on the
+ISO class-C road and \SI{120}{mm} bump, with $\lambda$ reaching
+41. To enforce a prescribed margin at sampling instants, we
+project $\lambda$ before computing the control command:
+\begin{equation}
+\lambda\leftarrow
+\max\left\{
+\lambda,\,
+(1+\lambda)\frac{\max_i|\zeta_i|}{\zeta_{\max}}-1
+\right\},
+\label{eq:proj}
+\end{equation}
+where the normalized errors are recomputed after each update.
+The projection is repeated until
+$\max_i|\zeta_i|\leq\zeta_{\max}$ or the iteration limit
+$N_{\mathrm p}=40$ is reached. The complete procedure is
+summarized in Algorithm~\ref{alg:sample}.
+
+\begin{proposition}\label{prop:proj}
+At every sampling instant for which the projection loop exits through the prescribed-margin test,
+$\max_i|\zeta_i(t_k)|\leq\zeta_{\max},$
+~ $|\varepsilon_i(t_k)|\leq\operatorname{artanh}(\zeta_{\max}),$ and, consequently,
+$|u_{\mathrm{raw}}(t_k)|
+\leq \sigma k_3\operatorname{artanh}(\zeta_{\max}).$
+If the margin condition is satisfied before projection, the
+projection leaves $\lambda$ unchanged and the sample coincides
+with AFC-AW.
+\end{proposition}
+
+\begin{IEEEproof}
+The normalized-error bound follows directly from the loop's
+exit test. Since $\varepsilon_i=\operatorname{artanh}(\zeta_i)$ and $\operatorname{artanh}(\cdot)$ is monotone, the transformed-error bounds follow. The raw-command bound follows from $u_{\mathrm{raw}}=-\sigma k_3\varepsilon_3$.
+If the margin condition holds initially, no projection update is performed.
+\end{IEEEproof}
+
+The first channel is directly updated through $\lambda$, since $e_1=x_1$ is independent of the virtual controls. The subsequent channels are coupled through the recursive controls and therefore require recomputation after each projection update. Finite termination within $N_{\mathrm p}$ iterations has not been established analytically. Nevertheless, in all reported simulations, the loop satisfied its exit test at every sampling instant, typically within a few iterations.
+
+\begin{algorithm}[t]
+\caption{One Sample of the Proposed Controller (AFC-SD-AW-P)}
+\label{alg:sample}
+\begin{algorithmic}[1]
+\Require measurements $z_s,\dot z_s,x_5$ at $t_k$; relaxation $\lambda_{k}$
+\Ensure valve command $u_k$; relaxation $\lambda_{k+1}$
+\State $\lambda\gets\lambda_k$
+\For{$n=1,\dots,N_{\mathrm p}$} \Comment{projection \eqref{eq:proj}}
+  \State $\tilde\mu_i\gets\mu_i(t_k)(1+\lambda)$, $i=1,2,3$
+  \State evaluate \eqref{eq:afc_recursion} with $\zeta_i=e_i/\tilde\mu_i$ and $\sigma k_3$
+  \State $m\gets\max_i|\zeta_i|$
+  \If{$m\le\zeta_{\max}$} \textbf{break} \EndIf
+  \State $\lambda\gets(1+\lambda)\,m/\zeta_{\max}-1$
+\EndFor
+\State $u_{\mathrm{raw}}\gets-\sigma k_3\,\artanh\zeta_3$;\quad $u_k\gets\sat_{V_{\max}}(u_{\mathrm{raw}})$ \Comment{hold by ZOH}
+\State $\lambda_{k+1}\gets\max\bigl\{0,\ \lambda+T\bigl(-\ell\lambda+\gamma_\lambda(|u_{\mathrm{raw}}|-V_{\max})^+/V_{\max}\bigr)\bigr\}$
+\end{algorithmic}
+\end{algorithm}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Controller Architecture and Computational Cost}
+
+Fig.~\ref{fig:arch} illustrates the proposed controller architecture.
+The nominal AFC recursion is retained, while AFC-SD modifies the
+inner-loop gain offline. The relaxation state and sampled-data
+projection provide additional envelope adaptation when actuator
+saturation or envelope violations occur. When $\sigma=1$,
+$\lambda=0$, and the projection remains inactive, the controller
+reduces to nominal AFC; its properties are therefore retained
+whenever the assumptions of the nominal analysis hold.
+
+The additional computation comprises one relaxation-state update
+and, when required, a few arithmetic operations per projection
+iteration. The controller was implemented in C, and its instruction
+count was evaluated on a Cortex-M4 using QEMU
+(Table~\ref{tab:time}). The conventional AFC implementation
+requires approximately twice the instruction count of the
+model-based backstepping law, primarily due to the three
+exponential and three logarithmic evaluations. Recursively
+updating the performance envelopes eliminates the exponential
+evaluations and reduces the AFC implementation to 429 instructions
+with hardware floating-point support. This count indicates a
+modest computational burden; however, it is an instruction count,
+not a direct measurement of execution time on physical hardware.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{table}[h!]
 \centering
 \caption{Instructions per Control Call on a Cortex-M4 (QEMU)}
 \label{tab:time}
@@ -454,11 +913,15 @@ float, FPU & 811 & 429 & 206 & 144\\
 
 \section{Simulation Results}\label{sec:results}
 \subsection{Benchmark and Setup}\label{sec:setup}
-The plant of Table~\ref{tab:par} is simulated with a fourth-order Runge--Kutta scheme at \SI{1}{ms} and the controllers run at \SI{50}{Hz} with a ZOH. The valve gain $K_v$ and lag $\tau$ were identified on a $7\times5$ grid so that the nominal AFC reproduces the IAE, ITAE and ITSE reported for the harmonic road on a laboratory rig \cite{na2022}, together with its approximately \SI{0.5}{V} RMS command. The identified point ($K_v=5\times10^{-4}$\,m/V, $\tau=\SI{33}{ms}$) gives a mean absolute log error of 0.042; Table~\ref{tab:id} compares the indices. Backstepping and PID controllers with high gains saturate in 99\% of samples on this plant, as also reported for the rig. The identification anchors the benchmark to hardware behaviour, but, as Fig.~\ref{fig:ident} shows, it does not pin down the lag; all conclusions below were therefore checked against the valve-parameter vertices of Section~\ref{sec:sd} and the Monte Carlo set of Section~\ref{sec:mc}.
 
-\begin{table}[t]
+The plant in Table~\ref{tab:par} is simulated using fourth-order Runge--Kutta integration at \SI{1}{ms}, with controllers updated at \SI{50}{Hz} under zero-order hold. The valve parameters $K_v$ and $\tau$ are fitted over a $7\times5$ grid to match the harmonic-road IAE, ITAE, ITSE, and approximately \SI{0.5}{V} RMS command reported for a laboratory rig \cite{na2022}. The identified values, $K_v=5\times10^{-4}$\,m/V and $\tau=\SI{33}{ms}$, yield a mean absolute log error of 0.042 (Table~\ref{tab:id}). The high-gain PID and backstepping controllers also exhibit saturation in 99\% of samples, consistent with the reported rig behaviour. Although this calibration anchors the benchmark to the reported hardware response, it does not uniquely identify the valve lag (Fig.~\ref{fig:ident}). Accordingly, the subsequent analysis also examines the valve-parameter vertices in Section~\ref{sec:sd} and the Monte Carlo plant set in Section~\ref{sec:mc}.
+
+
+\begin{table}[h!]
 \centering
-\caption{Benchmark Identification: Nominal AFC on the Harmonic Road Against Indices Reported for a Laboratory Rig \cite{na2022}}
+\caption{
+Nominal AFC benchmark against laboratory rig indices on the harmonic road \cite{na2022}.
+}
 \label{tab:id}
 \footnotesize
 \setlength{\tabcolsep}{2.5pt}
@@ -471,12 +934,11 @@ Simulated & 0.129 & 1.20 & 0.0088 & 0.50\\
 \bottomrule
 \end{tabular}
 \end{table}
+The comparators comprise high-gain PID and backstepping (BSC) controllers, a skyhook controller sharing the inner pressure loop \cite{karnopp1974}, and a discrete-time LQR designed for the linearised plant. For a fair comparison, LQR and skyhook were tuned over 63 and 72 candidate designs, respectively, by minimising harmonic-road IAE subject to $u_{\rm RMS}\leq\SI{0.51}{V}$, no actuator saturation, and no prescribed-envelope violation. The selected designs are denoted LQR$^\ast$ and skyhook$^\ast$. The simulation library was independently validated against a Simulink model, with a maximum discrepancy of $4\times10^{-16}$\,m, and a joint-based Simscape Multibody model, with a discrepancy of \SI{2.1}{\micro m}. Table~\ref{tab:methods} summarises the model requirements and theoretical properties of the compared controllers.
 
-The comparators are a PID and a backstepping controller (BSC) with high gains, a skyhook controller \cite{karnopp1974} that shares the inner pressure loop, and a discrete LQR designed on the linearised plant. LQR and skyhook were tuned fairly at equal effort: we searched 63 LQR weightings and 72 skyhook designs and kept the lowest IAE on the harmonic road subject to $u_{\rm RMS}\le\SI{0.51}{V}$, no saturation and no envelope violation; they are marked LQR$^\ast$ and skyhook$^\ast$. The simulation library was cross-checked against an independent Simulink model (identical to $4\times10^{-16}$\,m) and against a Simscape Multibody model assembled from joints (identical to \SI{2.1}{\micro m}). Table~\ref{tab:methods} summarises what each method needs and guarantees.
-
-\begin{table*}[t]
+\begin{table*}[h!]
 \centering
-\caption{Methods Compared: Requirements and Guarantees ($\rho$: Spectral Radius of the \SI{50}{Hz} Loop Linearised at the Origin)}
+\caption{Structural Comparison and Theoretical Properties of the Control Methods}
 \label{tab:methods}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -499,12 +961,11 @@ AFC-SD-AW-P (proposed) & no & $\le\zeta_{\max}\tilde\mu_1$ & relaxation + projec
 \end{tabular}
 \end{table*}
 
-\subsection{Harmonic Road}
-On the harmonic road the valve never saturates, so AFC-AW and AFC-AW-P coincide with AFC exactly, as Theorem~\ref{thm:aw} part~1 predicts ($\max\lambda=0$). AFC keeps $|z_s|$ inside $\mu_1$ with $\max|\zeta_1|=0.50$ and a \SI{0.50}{V} RMS command; the bound of Lemma~\ref{lem:ppc}, $\tanh\varepsilon_{M1}=0.504$, is tight. AFC-SD raises the IAE by 15\% (0.129 to 0.148\,m\,s) at the same effort and removes the limit cycle. Table~\ref{tab:all} collects all methods. PID and BSC saturate and perform worse than the passive suspension. At equal effort the tuned skyhook$^\ast$ and LQR$^\ast$ achieve 11\% and 6\% lower IAE than AFC, and 30\% and 21\% lower RMS acceleration; AFC itself lies close to the IAE--effort frontier of both tuned families.
-
-\begin{table*}[t]
+\begin{table*}[h!]
 \centering
-\caption{All Methods on the Benchmark Plant. Tyre: Peak Dynamic Tyre-Load Ratio $\eta$ (Above 1 the Wheel Leaves the Road). Kept: Share of 200 Perturbed Plants on Which $|z_s|<\mu_1$ Throughout. Best Value per Column in Bold}
+\caption{
+Performance comparison of all methods on the benchmark plant and across 200 perturbed plants, including dynamic tyre-load ratio and prescribed-envelope compliance.
+}
 \label{tab:all}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
@@ -529,39 +990,115 @@ AFC-SD-AW-P & 0.148 & 0.183 & 0.48 & 0 & 31.7 & 0.62 & \textbf{0} & 3.90 & 3.02 
 \end{tabular}
 \end{table*}
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Harmonic and Bump-Road Responses}
 
-\subsection{Bump: Barrier Windup and Its Removal}
-Fig.~\ref{fig:bump} shows the \SI{50}{mm} bump. AFC hits the barrier, its command alternates between the rails and the body rings at $\pm\SI{45}{mm}$; AFC-SD alone does not help ($\eta=1.96$), because its instability fix does not address saturation. Both relaxed designs keep the command inside the rails. AFC-AW-P settles inside the nominal envelope after the bump with a peak of \SI{19.6}{mm} and lowers $\eta$ from 1.77 to 0.48, the lowest among the AFC variants. AFC-SD-AW-P, whose sampled loop is also stable, never saturates, needs only \SI{0.27}{V} RMS and keeps $\eta=0.62$; the price of its slower inner loop is a larger peak of \SI{31.7}{mm} (passive: \SI{57.5}{mm}).
+On the harmonic road, the actuator remains unsaturated and
+$\lambda=0$; hence, AFC-AW and AFC-AW-P coincide with nominal
+AFC, as predicted by Theorem~\ref{thm:aw}. AFC maintains
+$|z_s|<\mu_1$, with $\max|\zeta_1|=0.50$ and a
+\SI{0.50}{V} RMS command, closely matching the theoretical
+bound $\tanh\varepsilon_{M1}=0.504$. AFC-SD eliminates the
+limit-cycle oscillation but increases IAE by 15\% (from
+0.129 to 0.148\,m\,s) at comparable actuator effort.
+As summarised in Table~\ref{tab:all}, high-gain PID and BSC
+saturate and perform worse than the passive suspension.
+The tuned skyhook$^\ast$ and LQR$^\ast$ achieve 11\% and
+6\% lower IAE, respectively, than AFC, with 30\% and 21\%
+lower RMS acceleration. Nevertheless, AFC remains close to
+the IAE--effort trade-off achieved by these tuned controllers.
 
-\begin{figure*}[t]
-\centering\includegraphics[width=\textwidth]{fig_fixed_bump}
-\caption{\SI{50}{mm} bump at \SI{20}{km/h}. (a) Body displacement: AFC rings at $\pm\SI{45}{mm}$ outside the envelope (dashed), whereas AFC-AW-P and AFC-SD-AW-P settle. (b) Valve command: AFC switches from rail to rail; AFC-AW-P and the proposed AFC-SD-AW-P stay inside the rails.}
-\label{fig:bump}
-\end{figure*}
+The \SI{50}{mm} bump response in Fig.~\ref{fig:bump}
+highlights the effect of actuator saturation. Conventional
+AFC exhibits repeated rail saturation and body oscillations
+of approximately $\pm\SI{45}{mm}$. AFC-SD alone does not
+resolve this problem, yielding a peak tyre-load ratio of
+$\eta=1.96$. In contrast, envelope relaxation substantially
+mitigates saturation. AFC-AW-P limits the peak body
+displacement to \SI{19.6}{mm} and reduces $\eta$ from 1.77
+to 0.48, while AFC-SD-AW-P eliminates saturation, requires
+only \SI{0.27}{V} RMS voltage, and achieves $\eta=0.62$.
+The latter has a larger peak displacement of \SI{31.7}{mm},
+but still improves on the passive suspension
+(\SI{57.5}{mm}). Thus, the two designs trade peak body
+displacement against sampled-data stability and actuator
+effort.
 
-Fig.~\ref{fig:relax} shows how the relaxation works on this event. For AFC-AW-P the projection raises $\lambda$ to 0.2 at the bump, enough to keep the largest relaxed error at $\zeta_{\max}=0.9$, after which $\lambda$ decays at rate $\ell$ and the nominal envelope is recovered. AFC-SD-AW-P tracks the force less tightly, so its error grows further and $\lambda$ rises to 2.0; the relaxed envelope widens accordingly, the barrier stays finite, and the command never needs the rail. Fig.~\ref{fig:aw} verifies parts~3 and~2 of Theorem~\ref{thm:aw}: for a frozen error the equilibrium normalised error stays below 0.13 (nominal $k_3$) or 0.28 (AFC-SD) for errors up to six times the envelope, and on the bump the relaxed errors stay below one where AFC's reach 2.5.
+The relaxation trajectories in Fig.~\ref{fig:relax}
+explain this behaviour. For AFC-AW-P, the projection raises
+$\lambda$ to approximately 0.2 during the bump, maintaining
+$\max_i|\zeta_i|\leq\zeta_{\max}=0.9$; thereafter,
+$\lambda$ decays and the relaxed envelopes approach their
+nominal values. For AFC-SD-AW-P, the less tightly tracked
+actuator force produces a larger error and raises $\lambda$
+to approximately 2.0, widening the envelopes while keeping
+the control demand within the voltage limits. Finally,
+Fig.~\ref{fig:aw} illustrates the analytical properties:
+the frozen-error equilibrium normalised error remains below
+0.13 for nominal AFC gains and 0.28 for the scaled gains,
+even for errors up to six times the nominal envelope.
+During the bump, the relaxed normalised errors remain below
+unity, whereas conventional AFC reaches 2.5.
 
-\begin{figure*}[t]
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{figure*}[h!]
 \centering\includegraphics[width=\textwidth]{fig_relax}
-\caption{Envelope relaxation on the \SI{50}{mm} bump. (a) Body displacement with the nominal envelope $\mu_1$ (dashed) and the relaxed envelope of AFC-SD-AW-P. (b) Relaxation state $\lambda(t)$. (c) Largest relaxed normalised error; the projection keeps it at or below $\zeta_{\max}=0.9$.}
+\caption{ Envelope relaxation on the \SI{50}{mm} bump: (a) body displacement and nominal and relaxed envelopes; (b) relaxation state $\lambda(t)$; (c) maximum relaxed normalised error, constrained by the projection to $\zeta_{\max}=0.9$ at sampling instants.
+}
 \label{fig:relax}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[h!]
 \centering\includegraphics[width=\textwidth]{fig_awtheory}
-\caption{Numerical checks of Theorem~\ref{thm:aw}. (a), (b) Equilibrium of the relaxation for a frozen error (part~3), for the nominal $k_3=216$ (AFC-AW) and for the proposed design ($\sigma k_3=54$): the barrier is never reached and the envelope factor grows with the error. (c) On the \SI{50}{mm} bump the unclipped $|\zeta_1|$ of AFC exceeds one, whereas AFC-AW and AFC-AW-P keep every channel inside.}
+\caption{ Numerical verification of Theorem~\ref{thm:aw}: (a), (b) frozen-error relaxation equilibria for nominal and scaled gains; (c) bump response showing envelope violations under AFC and containment under AFC-AW and AFC-AW-P.
+}
 \label{fig:aw}
 \end{figure*}
 
-\subsection{Random Road}
-On the ISO class-C road at \SI{54}{km/h} no controller keeps the wheel on the ground throughout ($\eta\ge2.8$ for every design, including the passive suspension), so the road exceeds the authority of this actuator. The relaxation nevertheless changes the character of the response (Table~\ref{tab:all}): AFC saturates in 89\% of samples with \SI{18.5}{m/s^2} RMS acceleration, whereas AFC-SD-AW-P saturates in 0.4\% with \SI{3.9}{m/s^2}, and AFC-AW-P reaches \SI{3.3}{m/s^2}. The tuned LQR$^\ast$, designed without saturation in mind, saturates in 98.6\% of samples on this road; the tuned skyhook$^\ast$ in 6.5\%.
 
-\subsection{Robustness Over 200 Plants}\label{sec:mc}
-Two hundred plants were drawn with a low-discrepancy sequence: $m_s\pm15\%$, $k_s\pm20\%$, $b_s\pm30\%$, $k_t\pm10\%$, $K_v\pm30\%$, and $\tau,\beta$ scaled by $[0.5,2]$. Each controller ran the harmonic road on every plant without retuning (Table~\ref{tab:mc}, Fig.~\ref{fig:mc}). BSC was given the exact perturbed model; LQR$^\ast$ and skyhook$^\ast$ kept their nominal designs.
+\subsection{Random-Road Performance and Robustness}
+\label{sec:mc}
 
-\begin{table}[t]
+On the ISO class-C road at \SI{54}{km/h}, all controllers exhibit
+peak dynamic tyre-load ratios $\eta\geq2.8$, including the passive
+suspension, indicating that the disturbance exceeds the effective
+authority of the actuator. Nevertheless, the proposed relaxation
+substantially improves the response (Table~\ref{tab:all}).
+Conventional AFC saturates at 88.9\% of sampling instants and
+produces \SI{18.49}{m/s^2} RMS body acceleration, whereas
+AFC-SD-AW-P reduces these values to 0.4\% and
+\SI{3.90}{m/s^2}, respectively. AFC-AW-P achieves an RMS
+acceleration of \SI{3.33}{m/s^2}. The tuned LQR$^\ast$ also
+saturates frequently (98.6\%), while skyhook$^\ast$ limits
+saturation to 6.5\%.
+
+Robustness is further assessed on 200 plants generated using a
+low-discrepancy sequence, with $m_s$ varied by $\pm15\%$,
+$k_s$ by $\pm20\%$, $b_s$ by $\pm30\%$, $k_t$ by $\pm10\%$,
+$K_v$ by $\pm30\%$, and $\tau$ and $\beta$ scaled over
+$[0.5,2]$. Each controller is evaluated on the harmonic road
+without retuning (Table~\ref{tab:mc} and Fig.~\ref{fig:mc}).
+BSC uses the exact perturbed plant parameters, whereas
+LQR$^\ast$ and skyhook$^\ast$ retain their nominal designs.
+AFC satisfies the nominal displacement envelope on 189 of
+the 200 plants, while AFC-SD does so on all 200. The latter
+also exhibits improved sampled-data stability, with 193 stable
+linearised loops compared with only 13 for conventional AFC.
+Skyhook$^\ast$ likewise satisfies the envelope on all 200 plants
+and achieves the lowest IAE. In contrast, nominally tuned
+LQR$^\ast$ is more sensitive to parameter variations and
+exhibits a median voltage demand of \SI{4.78}{V}. These results
+highlight the value of the model-independent AFC structure,
+although the robustness advantage over model-based control
+depends on the selected controller and performance metric.
+
+
+\begin{table}[h!]
 \centering
-\caption{Monte Carlo Over 200 Plants on the Harmonic Road. Kept: $|z_s|<\mu_1$ Throughout (95\% Wilson Interval)}
+\caption{
+Monte Carlo performance and envelope compliance across 200 perturbed plants on the harmonic road, with 95\% Wilson confidence intervals.
+}
 \label{tab:mc}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -579,36 +1116,72 @@ PID & 0 (0--1.9) & 0.746 & 0.577--0.893 & 4.97\\
 \end{tabular}
 \end{table}
 
-AFC keeps the envelope on 189 of the 200 plants, and its failures are abrupt. AFC-SD keeps it on all 200 with a narrower IAE spread, because the limit cycle that the unstable sampled loop sustains is gone: its \SI{50}{Hz} loop is stable on 193 of 200 plants, against 13 of 200 for AFC. The tuned skyhook$^\ast$ is equally robust and has the lowest IAE. The tuned LQR$^\ast$ is not: designed on the nominal plant, it saturates on more than half of the perturbed plants (median \SI{4.78}{V}). Model independence is therefore a real advantage of the AFC family over a model-based design tuned on one plant.
-
-\begin{figure*}[t]
+\begin{figure*}[h!]
 \centering\includegraphics[width=0.9\textwidth]{fig_mc}
-\caption{200-plant Monte Carlo on the harmonic road. (a) Share of plants on which $|z_s|$ stays inside $\mu_1$, with 95\% intervals. (b) IAE spread (5th--95th percentile, median marked).}
+\caption{ 200-plant Monte Carlo results on the harmonic road: (a) envelope compliance with 95\% confidence intervals; (b) IAE distribution showing the 5th--95th percentiles and median.
+}
 \label{fig:mc}
 \end{figure*}
 
-\subsection{Comfort}\label{sec:comfort}
-Proposition~\ref{prop:static} predicts a comfort price: a stiff, lightly damped skyhook spring amplifies acceleration near the body resonance. The mean 4--8\,Hz road-to-acceleration gain of the sampled nonlinear loop is \SI{466}{s^{-2}} for AFC and \SI{1044}{s^{-2}} for AFC-SD, against \SI{246}{s^{-2}} for the passive suspension and 424 and \SI{586}{s^{-2}} for LQR$^\ast$ and skyhook$^\ast$. Widening the final envelope does not buy comfort back (Fig.~\ref{fig:comfort}): increasing $\mu_{1\infty}$ from 0.018 to \SI{0.05}{m} lowers the 4--8\,Hz gain of AFC-SD only from 1044 to \SI{979}{s^{-2}} while the low-frequency transmissibility rises from 0.27 to 0.54. Comfort is set by the inner pressure loop, consistent with Fig.~\ref{fig:sd}(b). The proposed design thus removes the instability and the windup but not the comfort deficit of AFC, which would require a frequency-shaped or acceleration-aware performance function.
-
-\begin{figure}[t]
+\begin{figure}[h!]
 \centering\includegraphics[width=0.88\columnwidth]{fig_comfort}
-\caption{Bound against comfort for the sampled nonlinear loop; lower left is better. Open squares: AFC-SD with $\mu_{1\infty}$ from 0.025 to \SI{0.05}{m}. Widening $\mu_{1\infty}$ moves AFC-SD to the right rather than down.}
+\caption{Stability--comfort trade-off of the sampled nonlinear loop; open squares show AFC-SD for varying $\mu_{1\infty}$, illustrating the effect of envelope widening.}
 \label{fig:comfort}
 \end{figure}
 
-\subsection{Half-Car Extension}
-Two benchmark corners carry a \SI{580}{kg} body with pitch inertia \SI{1100}{kg\,m^2} and axle distances 1.2 and \SI{1.4}{m}; each corner runs the quarter-car law on its own corner states, and the rear wheel meets the road $(a+b)/v$ later. On the bump, decentralised AFC saturates 64\% of the time and raises the RMS heave acceleration from \SI{0.39}{m/s^2} (passive) to \SI{6.6}{m/s^2} and the pitch acceleration from 0.43 to \SI{6.9}{rad/s^2}; with the relaxation these fall to \SI{1.3}{m/s^2} and \SI{0.92}{rad/s^2} with no saturation. On the harmonic road the relaxation is inactive and the two designs coincide.
+
+\subsection{Ride Comfort and Half-Car Extension}
+
+Proposition~\ref{prop:static} predicts a comfort trade-off:
+the stiff, lightly damped skyhook-equivalent action can amplify
+body acceleration near resonance. The mean 4--8\,Hz
+road-to-acceleration gain of the sampled nonlinear loop is
+\SI{466}{s^{-2}} for AFC and \SI{1044}{s^{-2}} for AFC-SD,
+compared with \SI{246}{s^{-2}} for the passive suspension,
+\SI{424}{s^{-2}} for LQR$^\ast$, and \SI{586}{s^{-2}} for
+skyhook$^\ast$. As shown in Fig.~\ref{fig:comfort}, increasing
+the final envelope $\mu_{1\infty}$ from \SI{0.018}{m} to
+\SI{0.05}{m} reduces the AFC-SD gain only from 1044 to
+\SI{979}{s^{-2}}, while increasing low-frequency
+transmissibility from 0.27 to 0.54. Thus, the comfort
+trade-off is primarily governed by the inner pressure loop,
+rather than the prescribed envelope. Although the proposed
+design addresses sampled-data instability and actuator windup,
+further comfort improvement requires frequency-shaped or
+acceleration-aware performance specifications.
+
+To assess applicability beyond the quarter-car model, the
+controller is also evaluated on a half-car configuration
+with a \SI{580}{kg} body, pitch inertia of
+\SI{1100}{kg\,m^2}, and front and rear axle distances of
+1.2 and \SI{1.4}{m}, respectively. Each suspension corner
+uses the decentralised quarter-car control law, with the
+rear-wheel road input delayed by $(a+b)/v$ relative to the
+front. On the bump, conventional AFC saturates at 64\% of
+the sampling instants and produces RMS heave and pitch
+accelerations of \SI{6.6}{m/s^2} and
+\SI{6.9}{rad/s^2}, respectively, compared with
+\SI{0.39}{m/s^2} and \SI{0.43}{rad/s^2} for the passive
+suspension. With envelope relaxation, saturation is
+eliminated and these accelerations decrease to
+\SI{1.3}{m/s^2} and \SI{0.92}{rad/s^2}, respectively.
+On the harmonic road, the actuator remains unsaturated,
+so the relaxation is inactive and both controller
+implementations coincide.
 
 
-\section{Discussion}\label{sec:disc}
-\emph{Design guidance.} For a prescribed-performance suspension controller implemented digitally, the inner pressure gain should be chosen from the sampled loop, not from the continuous proof, and the envelope should be allowed to relax when the actuator saturates. The two fixes are complementary: AFC-SD removes the small-signal instability but not windup, and AFC-AW-P removes windup but leaves $\rho=1.21$; only their combination satisfies (P1)--(P3).
 
-\emph{What the explicit bound buys.} At equal effort, a well-tuned skyhook controller outperforms every AFC variant on IAE and comfort on the nominal plant and is equally robust. The case for the AFC family rests on the explicit, designer-chosen bound and on model independence, which the nominally tuned LQR lacks. The proposed extensions keep both properties and make them survive sampling and saturation.
+% \section{Discussion}\label{sec:disc}
+% \emph{Design guidance.} For a prescribed-performance suspension controller implemented digitally, the inner pressure gain should be chosen from the sampled loop, not from the continuous proof, and the envelope should be allowed to relax when the actuator saturates. The two fixes are complementary: AFC-SD removes the small-signal instability but not windup, and AFC-AW-P removes windup but leaves $\rho=1.21$; only their combination satisfies (P1)--(P3).
 
-\emph{Limitations.} All results are simulations of a benchmark plant whose valve gain and lag are identified from published closed-loop indices; the lag is identifiable only within a factor of four, and the rig rendering of Fig.~\ref{fig:rig} is illustrative. Theorem~\ref{thm:aw} is a continuous-time result conditional on bounded error rates; termination of the projection and stability of AFC-SD are established numerically. The 4--8\,Hz comfort deficit is not repaired. Hardware-in-the-loop and rig experiments, a discrete-time proof of the combined scheme, and comfort-aware performance functions are the natural next steps.
+% \emph{What the explicit bound buys.} At equal effort, a well-tuned skyhook controller outperforms every AFC variant on IAE and comfort on the nominal plant and is equally robust. The case for the AFC family rests on the explicit, designer-chosen bound and on model independence, which the nominally tuned LQR lacks. The proposed extensions keep both properties and make them survive sampling and saturation.
+
+% \emph{Limitations.} All results are simulations of a benchmark plant whose valve gain and lag are identified from published closed-loop indices; the lag is identifiable only within a factor of four, and the rig rendering of Fig.~\ref{fig:rig} is illustrative. Theorem~\ref{thm:aw} is a continuous-time result conditional on bounded error rates; termination of the projection and stability of AFC-SD are established numerically. The 4--8\,Hz comfort deficit is not repaired. Hardware-in-the-loop and rig experiments, a discrete-time proof of the combined scheme, and comfort-aware performance functions are the natural next steps.
 
 \section{Conclusion}\label{sec:concl}
-Approximation-free prescribed-performance control is a compact way to place a transient specification on body motion inside an active-suspension controller, but its guarantees assume continuous time and an unsaturated actuator. For an electro-hydraulic quarter car identified from experimental indices, we showed that the \SI{50}{Hz} implementation is unstable because a high-gain inner pressure loop removes the damping of an \SI{88}{Hz} hydraulic mode, for every valve parameter set consistent with the experiment, and that on large transients the voltage rail makes the barrier wind up until the wheel leaves the road. Scaling the inner gain restores sampled-data stability; a saturation-driven envelope relaxation, proved to coincide with the nominal law when the valve is unsaturated and to keep the actuator channel's barrier from being reached, removes windup; and a per-sample projection keeps every normalised error inside its envelope at every sample. Combined, the controller never saturates on a \SI{50}{mm} bump, lowers the peak tyre-load ratio from 1.77 to 0.62 and keeps the prescribed bound on all of 200 perturbed plants, with no plant model, no approximator and negligible extra computation.
+
+Approximation-free prescribed-performance control offers a compact framework for regulating active-suspension motion, but its conventional guarantees rely on continuous-time implementation and unsaturated actuation. For an experimentally parameterised electro-hydraulic quarter-car model, the \SI{50}{Hz} implementation is unstable because the high-gain inner pressure loop destabilises a lightly damped \SI{88}{Hz} hydraulic mode across all sampled valve-parameter combinations satisfying the adopted identification criterion. Under large transients, actuator saturation further causes barrier windup and loss of prescribed-performance containment. To address these limitations, we develop a saturation-aware sampled-data framework that combines inner-loop gain scaling, saturation-driven envelope relaxation, and per-sample projection. The gain scaling restores nominal sampled-data stability, while the relaxation mechanism mitigates actuator-channel windup and the projection enforces the prescribed normalised-error margin at sampling instants, provided it terminates successfully. The combined controller eliminates voltage saturation on a \SI{50}{mm} bump, reduces the peak dynamic tyre-load ratio from 1.77 to 0.62, and maintains the prescribed body-displacement bound for all 200 perturbed plants tested. These results are achieved without an explicit plant model or online function approximation, with modest additional computational cost.
+
 
 \appendices
 \section{Proof of Theorem~\ref{thm:aw}}
